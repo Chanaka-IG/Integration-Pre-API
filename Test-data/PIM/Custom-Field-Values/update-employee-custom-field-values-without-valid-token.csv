@@ -1,0 +1,3 @@
+"scenario","cfvt_empNumber","cfvt_body","authorizationHeader","expectedStatus","expectedError","expectedErrorDescription"
+"no authorization header","1","[{""section"":""1"",""values"":[{""custom_field_id"":""1"",""type"":""0"",""value"":""x""}]}]","",401,"",""
+"invalid bearer token","1","[{""section"":""1"",""values"":[{""custom_field_id"":""1"",""type"":""0"",""value"":""x""}]}]","Bearer invalid-token-123",401,"invalid_token","The access token provided is invalid"
