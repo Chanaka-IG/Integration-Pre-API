@@ -1,0 +1,3 @@
+"scenario","eei_reportType","authorizationHeader","expectedStatus","neg_expectedError","neg_expectedErrorDescription"
+"random bearer token","1","Bearer abc123",401,"invalid_token","The access token provided is invalid"
+"well-formed but unknown bearer token","2","Bearer 0000000000000000000000000000000000000000",401,"invalid_token","The access token provided is invalid"
