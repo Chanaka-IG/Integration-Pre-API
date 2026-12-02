@@ -1,0 +1,4 @@
+"md_ref","loc_name","loc_countryCode","loc_state","loc_province","loc_city","loc_zipCode","loc_time_zone","loc_address","loc_phone","loc_notes"
+"colombo","Master Data Location Colombo","LK","","Western","Colombo","00100","Asia/Colombo","","",""
+"new_york","Master Data Location New York","US","NY","","New York","10001","America/New_York","350 Fifth Avenue","+1 212 555 0100",""
+"london","Master Data Location London","GB","","","London","EC1A 1BB","Europe/London","","","Shared master data location"

@@ -53,6 +53,666 @@
       "description": "Handles API authentication and generates the access token required by subsequent requests"
     },
     {
+      "name": "Master-Data",
+      "item": [
+        {
+          "name": "Admin",
+          "item": [
+            {
+              "name": "Locations",
+              "item": [
+                {
+                  "name": "get-or-create-master-location",
+                  "item": [
+                    {
+                      "name": "MD-001 get or create the master location of the row",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const required = key => {",
+                              "    const value = cell(key);",
+                              "    if (value.trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "    return value;",
+                              "};",
+                              "",
+                              "// md_ref names this record for other tests: {{md_location_<md_ref>_id}}",
+                              "const ref = required(\"md_ref\");",
+                              "if (!/^[a-z0-9_]+$/.test(ref)) {",
+                              "    throw new Error(`Test data error: md_ref \"${ref}\" must use only a-z, 0-9 and _`);",
+                              "}",
+                              "",
+                              "// clear values left over from an earlier run, so a failed lookup can't reuse an old id",
+                              "pm.environment.unset(`md_location_${ref}_id`);",
+                              "pm.environment.unset(`md_location_${ref}_name`);",
+                              "pm.environment.unset(`md_location_${ref}_definition`);",
+                              "if (pm.info.iteration === 0) {",
+                              "    pm.environment.unset(\"md_locations\");",
+                              "}",
+                              "",
+                              "// the location as the create endpoint takes it; a US location needs \"state\" instead of \"province\"",
+                              "const definition = {",
+                              "    name: required(\"loc_name\"),",
+                              "    countryCode: required(\"loc_countryCode\"),",
+                              "    city: required(\"loc_city\"),",
+                              "    zipCode: required(\"loc_zipCode\"),",
+                              "    time_zone: required(\"loc_time_zone\")",
+                              "};",
+                              "if (cell(\"loc_state\") !== \"\") {",
+                              "    definition.state = cell(\"loc_state\");",
+                              "}",
+                              "if (cell(\"loc_province\") !== \"\") {",
+                              "    definition.province = cell(\"loc_province\");",
+                              "}",
+                              "[\"address\", \"phone\", \"notes\"].forEach(field => {",
+                              "    if (cell(`loc_${field}`) !== \"\") {",
+                              "        definition[field] = cell(`loc_${field}`);",
+                              "    }",
+                              "});",
+                              "",
+                              "// side effect: read by this request's tests and by MD-002",
+                              "pm.variables.set(\"md_ref\", ref);",
+                              "pm.environment.set(`md_location_${ref}_definition`, JSON.stringify(definition));"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const ref = pm.variables.get(\"md_ref\");",
+                              "const definition = JSON.parse(pm.environment.get(`md_location_${ref}_definition`) || \"{}\");",
+                              "let records = [];",
+                              "try {",
+                              "    records = (pm.response.json() || {}).data || [];",
+                              "} catch (e) {",
+                              "    // a non-JSON body fails the status test below",
+                              "}",
+                              "",
+                              "pm.test(\"Locations are listed\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(records, \"data\").to.be.an(\"array\");",
+                              "});",
+                              "",
+                              "const matches = records.filter(r => norm(r.name) === definition.name);",
+                              "",
+                              "pm.test(`Master location \"${definition.name}\" exists at most once`, function () {",
+                              "    pm.expect(matches.length, `locations named \"${definition.name}\"`).to.be.at.most(1);",
+                              "});",
+                              "",
+                              "// side effect: {{md_location_<md_ref>_id}}, {{md_location_<md_ref>_name}} and the md_locations map (md_ref -> id)",
+                              "// are consumed by MD-002 and by any test that needs master data",
+                              "const keep = id => {",
+                              "    pm.environment.set(`md_location_${ref}_id`, String(id));",
+                              "    pm.environment.set(`md_location_${ref}_name`, definition.name);",
+                              "    const all = JSON.parse(pm.environment.get(\"md_locations\") || \"{}\");",
+                              "    all[ref] = String(id);",
+                              "    pm.environment.set(\"md_locations\", JSON.stringify(all));",
+                              "};",
+                              "",
+                              "if (matches.length === 1) {",
+                              "    keep(matches[0].id);",
+                              "} else if (matches.length === 0) {",
+                              "    // not on this instance yet: create it once, later runs reuse it",
+                              "    pm.sendRequest({",
+                              "        url: `${pm.environment.get(\"baseURL\")}/api/locations`,",
+                              "        method: \"POST\",",
+                              "        header: { \"Authorization\": `Bearer ${pm.environment.get(\"accessToken\")}`, \"Content-Type\": \"application/json\" },",
+                              "        body: { mode: \"raw\", raw: JSON.stringify(definition) }",
+                              "    }, (err, res) => {",
+                              "        let created = {};",
+                              "        if (!err && res.code === 201) {",
+                              "            created = (res.json() || {}).data || {};",
+                              "        }",
+                              "        pm.test(`Master location \"${definition.name}\" is created when it does not exist`, function () {",
+                              "            pm.expect(err, \"request error\").to.equal(null);",
+                              "            pm.expect(res && res.code, `create status, body: ${res ? res.text() : \"\"}`).to.eql(201);",
+                              "            pm.expect(norm(created.id), \"created id\").to.not.equal(\"\");",
+                              "        });",
+                              "        if (norm(created.id) !== \"\") {",
+                              "            keep(created.id);",
+                              "        }",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/locations",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "locations"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "MD-002 master location of the row matches the CSV",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const ref = pm.iterationData.get(\"md_ref\");",
+                              "const id = pm.environment.get(`md_location_${ref}_id`);",
+                              "if (!id) {",
+                              "    throw new Error(`Precondition failed: md_location_${ref}_id not set by MD-001`);",
+                              "}",
+                              "// the id of this row's record, for the URL",
+                              "pm.variables.set(\"md_record_id\", id);"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const ref = pm.iterationData.get(\"md_ref\");",
+                              "const definition = JSON.parse(pm.environment.get(`md_location_${ref}_definition`) || \"{}\");",
+                              "let responseData = {};",
+                              "try {",
+                              "    responseData = (pm.response.json() || {}).data || {};",
+                              "} catch (e) {",
+                              "    // a non-JSON body fails the status test below",
+                              "}",
+                              "",
+                              "pm.test(\"Master location is returned\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(norm(responseData.id), \"id\").to.eql(norm(pm.environment.get(`md_location_${ref}_id`)));",
+                              "});",
+                              "",
+                              "pm.test(\"Master location matches its CSV row\", function () {",
+                              "    [\"name\", \"countryCode\", \"city\", \"zipCode\", \"time_zone\", \"address\", \"phone\", \"notes\"].forEach(field => {",
+                              "        pm.expect(norm(responseData[field]), field).to.eql(norm(definition[field]));",
+                              "    });",
+                              "    // the state of a US location comes back as the province",
+                              "    pm.expect(norm(responseData.province), \"province\").to.eql(norm(definition.state || definition.province));",
+                              "});"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/locations/{{md_record_id}}",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "locations",
+                            "{{md_record_id}}"
+                          ]
+                        }
+                      },
+                      "response": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Job-Titles",
+              "item": [
+                {
+                  "name": "get-or-create-master-job-title",
+                  "item": [
+                    {
+                      "name": "MD-003 get or create the master job title of the row",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const required = key => {",
+                              "    const value = cell(key);",
+                              "    if (value.trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "    return value;",
+                              "};",
+                              "",
+                              "// md_ref names this record for other tests: {{md_job_title_<md_ref>_id}}",
+                              "const ref = required(\"md_ref\");",
+                              "if (!/^[a-z0-9_]+$/.test(ref)) {",
+                              "    throw new Error(`Test data error: md_ref \"${ref}\" must use only a-z, 0-9 and _`);",
+                              "}",
+                              "",
+                              "// clear values left over from an earlier run, so a failed lookup can't reuse an old id",
+                              "pm.environment.unset(`md_job_title_${ref}_id`);",
+                              "pm.environment.unset(`md_job_title_${ref}_name`);",
+                              "pm.environment.unset(`md_job_title_${ref}_definition`);",
+                              "if (pm.info.iteration === 0) {",
+                              "    pm.environment.unset(\"md_job_titles\");",
+                              "}",
+                              "",
+                              "const definition = { jobTitleName: required(\"jt_name\") };",
+                              "if (cell(\"jt_description\") !== \"\") {",
+                              "    definition.jobDescription = cell(\"jt_description\");",
+                              "}",
+                              "if (cell(\"jt_note\") !== \"\") {",
+                              "    definition.note = cell(\"jt_note\");",
+                              "}",
+                              "",
+                              "// side effect: read by this request's tests and by MD-004",
+                              "pm.variables.set(\"md_ref\", ref);",
+                              "pm.environment.set(`md_job_title_${ref}_definition`, JSON.stringify(definition));"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const ref = pm.variables.get(\"md_ref\");",
+                              "const definition = JSON.parse(pm.environment.get(`md_job_title_${ref}_definition`) || \"{}\");",
+                              "let records = [];",
+                              "try {",
+                              "    records = (pm.response.json() || {}).data || [];",
+                              "} catch (e) {",
+                              "    // a non-JSON body fails the status test below",
+                              "}",
+                              "",
+                              "pm.test(\"Job titles are listed\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(records, \"data\").to.be.an(\"array\");",
+                              "});",
+                              "",
+                              "const matches = records.filter(r => norm(r.jobTitleName) === definition.jobTitleName && norm(r.isDeleted) === \"0\");",
+                              "",
+                              "pm.test(`Master job title \"${definition.jobTitleName}\" exists at most once`, function () {",
+                              "    pm.expect(matches.length, `job titles named \"${definition.jobTitleName}\"`).to.be.at.most(1);",
+                              "});",
+                              "",
+                              "// side effect: {{md_job_title_<md_ref>_id}}, {{md_job_title_<md_ref>_name}} and the md_job_titles map (md_ref -> id)",
+                              "// are consumed by MD-004 and by any test that needs master data",
+                              "const keep = id => {",
+                              "    pm.environment.set(`md_job_title_${ref}_id`, String(id));",
+                              "    pm.environment.set(`md_job_title_${ref}_name`, definition.jobTitleName);",
+                              "    const all = JSON.parse(pm.environment.get(\"md_job_titles\") || \"{}\");",
+                              "    all[ref] = String(id);",
+                              "    pm.environment.set(\"md_job_titles\", JSON.stringify(all));",
+                              "};",
+                              "",
+                              "if (matches.length === 1) {",
+                              "    keep(matches[0].id);",
+                              "} else if (matches.length === 0) {",
+                              "    // not on this instance yet: create it once, later runs reuse it",
+                              "    pm.sendRequest({",
+                              "        url: `${pm.environment.get(\"baseURL\")}/api/job-titles`,",
+                              "        method: \"POST\",",
+                              "        header: { \"Authorization\": `Bearer ${pm.environment.get(\"accessToken\")}`, \"Content-Type\": \"application/json\" },",
+                              "        body: { mode: \"raw\", raw: JSON.stringify(definition) }",
+                              "    }, (err, res) => {",
+                              "        let created = {};",
+                              "        if (!err && res.code === 201) {",
+                              "            created = (res.json() || {}).data || {};",
+                              "        }",
+                              "        pm.test(`Master job title \"${definition.jobTitleName}\" is created when it does not exist`, function () {",
+                              "            pm.expect(err, \"request error\").to.equal(null);",
+                              "            pm.expect(res && res.code, `create status, body: ${res ? res.text() : \"\"}`).to.eql(201);",
+                              "            pm.expect(norm(created.id), \"created id\").to.not.equal(\"\");",
+                              "        });",
+                              "        if (norm(created.id) !== \"\") {",
+                              "            keep(created.id);",
+                              "        }",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/job-titles",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "job-titles"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "MD-004 master job title of the row matches the CSV",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const ref = pm.iterationData.get(\"md_ref\");",
+                              "const id = pm.environment.get(`md_job_title_${ref}_id`);",
+                              "if (!id) {",
+                              "    throw new Error(`Precondition failed: md_job_title_${ref}_id not set by MD-003`);",
+                              "}",
+                              "// the id of this row's record, for the URL",
+                              "pm.variables.set(\"md_record_id\", id);"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const ref = pm.iterationData.get(\"md_ref\");",
+                              "const definition = JSON.parse(pm.environment.get(`md_job_title_${ref}_definition`) || \"{}\");",
+                              "let responseData = {};",
+                              "try {",
+                              "    responseData = (pm.response.json() || {}).data || {};",
+                              "} catch (e) {",
+                              "    // a non-JSON body fails the status test below",
+                              "}",
+                              "",
+                              "pm.test(\"Master job title is returned\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(norm(responseData.id), \"id\").to.eql(norm(pm.environment.get(`md_job_title_${ref}_id`)));",
+                              "});",
+                              "",
+                              "pm.test(\"Master job title matches its CSV row\", function () {",
+                              "    [\"jobTitleName\", \"jobDescription\", \"note\"].forEach(field => {",
+                              "        pm.expect(norm(responseData[field]), field).to.eql(norm(definition[field]));",
+                              "    });",
+                              "});",
+                              "",
+                              "pm.test(\"Master job title is active\", function () {",
+                              "    pm.expect(norm(responseData.isDeleted), \"isDeleted\").to.eql(\"0\");",
+                              "});"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/job-titles/{{md_record_id}}",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "job-titles",
+                            "{{md_record_id}}"
+                          ]
+                        }
+                      },
+                      "response": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Subunits",
+              "item": [
+                {
+                  "name": "get-or-create-master-subunit",
+                  "item": [
+                    {
+                      "name": "MD-005 get or create the master subunit of the row",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const required = key => {",
+                              "    const value = cell(key);",
+                              "    if (value.trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "    return value;",
+                              "};",
+                              "",
+                              "// md_ref names this record for other tests: {{md_subunit_<md_ref>_id}}",
+                              "const ref = required(\"md_ref\");",
+                              "if (!/^[a-z0-9_]+$/.test(ref)) {",
+                              "    throw new Error(`Test data error: md_ref \"${ref}\" must use only a-z, 0-9 and _`);",
+                              "}",
+                              "",
+                              "// clear values left over from an earlier run, so a failed lookup can't reuse an old id",
+                              "pm.environment.unset(`md_subunit_${ref}_id`);",
+                              "pm.environment.unset(`md_subunit_${ref}_name`);",
+                              "pm.environment.unset(`md_subunit_${ref}_definition`);",
+                              "if (pm.info.iteration === 0) {",
+                              "    pm.environment.unset(\"md_subunits\");",
+                              "}",
+                              "",
+                              "// sub_parentRef is the md_ref of an earlier row; blank puts the subunit under the root subunit",
+                              "const parentRef = cell(\"sub_parentRef\").trim();",
+                              "let parentId = \"\";",
+                              "if (parentRef !== \"\") {",
+                              "    parentId = norm(pm.environment.get(`md_subunit_${parentRef}_id`));",
+                              "    if (parentId === \"\") {",
+                              "        throw new Error(`Precondition failed: md_subunit_${parentRef}_id not set by an earlier row of MD-005`);",
+                              "    }",
+                              "}",
+                              "",
+                              "// the create endpoint needs cost_centre_id (blank = none) and takes unit_id, returned as unitId",
+                              "const definition = { name: required(\"sub_name\"), parent_id: parentId, cost_centre_id: \"\" };",
+                              "if (cell(\"sub_unitId\") !== \"\") {",
+                              "    definition.unit_id = cell(\"sub_unitId\");",
+                              "}",
+                              "if (cell(\"sub_description\") !== \"\") {",
+                              "    definition.description = cell(\"sub_description\");",
+                              "}",
+                              "",
+                              "// side effect: read by this request's tests and by MD-006",
+                              "pm.variables.set(\"md_ref\", ref);",
+                              "pm.environment.set(`md_subunit_${ref}_definition`, JSON.stringify(definition));"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const ref = pm.variables.get(\"md_ref\");",
+                              "const definition = JSON.parse(pm.environment.get(`md_subunit_${ref}_definition`) || \"{}\");",
+                              "let records = [];",
+                              "try {",
+                              "    records = (pm.response.json() || {}).data || [];",
+                              "} catch (e) {",
+                              "    // a non-JSON body fails the status test below",
+                              "}",
+                              "",
+                              "pm.test(\"Subunits are listed\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(records, \"data\").to.be.an(\"array\");",
+                              "});",
+                              "",
+                              "// a blank parent means the root subunit (level 0) of this instance",
+                              "if (norm(definition.parent_id) === \"\") {",
+                              "    const root = records.find(r => norm(r.level) === \"0\");",
+                              "    pm.test(\"Root subunit is found\", function () {",
+                              "        pm.expect(root, \"subunit with level 0\").to.be.an(\"object\");",
+                              "    });",
+                              "    definition.parent_id = root ? norm(root.id) : \"\";",
+                              "    pm.environment.set(`md_subunit_${ref}_definition`, JSON.stringify(definition));",
+                              "}",
+                              "",
+                              "const matches = records.filter(r => norm(r.name) === definition.name);",
+                              "",
+                              "pm.test(`Master subunit \"${definition.name}\" exists at most once`, function () {",
+                              "    pm.expect(matches.length, `subunits named \"${definition.name}\"`).to.be.at.most(1);",
+                              "});",
+                              "",
+                              "// the subunit list has no parent id, so the parent of an existing subunit is checked by MD-006",
+                              "",
+                              "// side effect: {{md_subunit_<md_ref>_id}}, {{md_subunit_<md_ref>_name}} and the md_subunits map (md_ref -> id)",
+                              "// are consumed by MD-006 and by any test that needs master data",
+                              "const keep = id => {",
+                              "    pm.environment.set(`md_subunit_${ref}_id`, String(id));",
+                              "    pm.environment.set(`md_subunit_${ref}_name`, definition.name);",
+                              "    const all = JSON.parse(pm.environment.get(\"md_subunits\") || \"{}\");",
+                              "    all[ref] = String(id);",
+                              "    pm.environment.set(\"md_subunits\", JSON.stringify(all));",
+                              "};",
+                              "",
+                              "if (matches.length === 1) {",
+                              "    keep(matches[0].id);",
+                              "} else if (matches.length === 0) {",
+                              "    // not on this instance yet: create it once, later runs reuse it",
+                              "    pm.sendRequest({",
+                              "        url: `${pm.environment.get(\"baseURL\")}/api/subunits`,",
+                              "        method: \"POST\",",
+                              "        header: { \"Authorization\": `Bearer ${pm.environment.get(\"accessToken\")}`, \"Content-Type\": \"application/json\" },",
+                              "        body: { mode: \"raw\", raw: JSON.stringify(definition) }",
+                              "    }, (err, res) => {",
+                              "        let created = {};",
+                              "        if (!err && res.code === 201) {",
+                              "            created = (res.json() || {}).data || {};",
+                              "        }",
+                              "        pm.test(`Master subunit \"${definition.name}\" is created when it does not exist`, function () {",
+                              "            pm.expect(err, \"request error\").to.equal(null);",
+                              "            pm.expect(res && res.code, `create status, body: ${res ? res.text() : \"\"}`).to.eql(201);",
+                              "            pm.expect(norm(created.id), \"created id\").to.not.equal(\"\");",
+                              "        });",
+                              "        if (norm(created.id) !== \"\") {",
+                              "            keep(created.id);",
+                              "        }",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/subunits",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "subunits"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "MD-006 master subunit of the row matches the CSV",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const ref = pm.iterationData.get(\"md_ref\");",
+                              "const id = pm.environment.get(`md_subunit_${ref}_id`);",
+                              "if (!id) {",
+                              "    throw new Error(`Precondition failed: md_subunit_${ref}_id not set by MD-005`);",
+                              "}",
+                              "// the id of this row's record, for the URL",
+                              "pm.variables.set(\"md_record_id\", id);"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const ref = pm.iterationData.get(\"md_ref\");",
+                              "const definition = JSON.parse(pm.environment.get(`md_subunit_${ref}_definition`) || \"{}\");",
+                              "let responseData = {};",
+                              "try {",
+                              "    responseData = (pm.response.json() || {}).data || {};",
+                              "} catch (e) {",
+                              "    // a non-JSON body fails the status test below",
+                              "}",
+                              "",
+                              "pm.test(\"Master subunit is returned\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(norm(responseData.id), \"id\").to.eql(norm(pm.environment.get(`md_subunit_${ref}_id`)));",
+                              "});",
+                              "",
+                              "pm.test(\"Master subunit matches its CSV row\", function () {",
+                              "    pm.expect(norm(responseData.name), \"name\").to.eql(norm(definition.name));",
+                              "    pm.expect(norm(responseData.unitId), \"unitId\").to.eql(norm(definition.unit_id));",
+                              "    pm.expect(norm(responseData.description), \"description\").to.eql(norm(definition.description));",
+                              "});",
+                              "",
+                              "pm.test(\"Master subunit is one level below its parent\", function () {",
+                              "    const parentRef = norm(pm.iterationData.get(\"sub_parentRef\")).trim();",
+                              "    const expectedLevel = parentRef === \"\" ? 1 : Number(pm.environment.get(`md_subunit_${parentRef}_level`)) + 1;",
+                              "    pm.expect(Number(responseData.level), \"level\").to.eql(expectedLevel);",
+                              "});",
+                              "",
+                              "// side effect: the level of this row is used to check the rows below it",
+                              "pm.environment.set(`md_subunit_${ref}_level`, norm(responseData.level));"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/subunits/{{md_record_id}}",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "subunits",
+                            "{{md_record_id}}"
+                          ]
+                        }
+                      },
+                      "response": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Positive Test cases",
       "item": [
         {
@@ -13156,6 +13816,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/customFieldSections",
                           "host": [
@@ -13165,15 +13834,6 @@
                             "api",
                             "customFieldSections"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -13291,6 +13951,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees",
                           "host": [
@@ -13300,15 +13969,6 @@
                             "api",
                             "employees"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -13538,6 +14198,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvTargetEmp}}/CustomFieldValues",
                           "host": [
@@ -13549,15 +14218,6 @@
                             "{{cfvTargetEmp}}",
                             "CustomFieldValues"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -13711,6 +14371,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvTerminateEmp}}/termination-record",
                           "host": [
@@ -13722,15 +14391,6 @@
                             "{{cfvTerminateEmp}}",
                             "termination-record"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -13822,6 +14482,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees",
                           "host": [
@@ -13831,15 +14500,6 @@
                             "api",
                             "employees"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -13924,6 +14584,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees",
                           "host": [
@@ -13933,15 +14602,6 @@
                             "api",
                             "employees"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -14087,6 +14747,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/customFieldSections",
                           "host": [
@@ -14096,15 +14765,6 @@
                             "api",
                             "customFieldSections"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -14269,6 +14929,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/customFields",
                           "host": [
@@ -14278,15 +14947,6 @@
                             "api",
                             "customFields"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -14389,6 +15049,15 @@
                             "value": "application/json;version=2"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvg_a_emp_number}}/CustomFieldValues",
                           "host": [
@@ -14400,15 +15069,6 @@
                             "{{cfvg_a_emp_number}}",
                             "CustomFieldValues"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -14511,6 +15171,15 @@
                             "value": "application/json;version=2"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvg_b_emp_number}}/CustomFieldValues",
                           "host": [
@@ -14522,15 +15191,6 @@
                             "{{cfvg_b_emp_number}}",
                             "CustomFieldValues"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -14641,6 +15301,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/customFields",
                           "host": [
@@ -14650,15 +15319,6 @@
                             "api",
                             "customFields"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -14930,6 +15590,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvg_b_emp_number}}/termination-record",
                           "host": [
@@ -14941,15 +15610,6 @@
                             "{{cfvg_b_emp_number}}",
                             "termination-record"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -15204,6 +15864,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/customFields",
                           "host": [
@@ -15213,15 +15882,6 @@
                             "api",
                             "customFields"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -15295,6 +15955,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvg_a_emp_number}}/termination-record",
                           "host": [
@@ -15306,15 +15975,6 @@
                             "{{cfvg_a_emp_number}}",
                             "termination-record"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -15412,6 +16072,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees",
                           "host": [
@@ -15421,15 +16090,6 @@
                             "api",
                             "employees"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -15493,6 +16153,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{eei_emp_number}}",
                           "host": [
@@ -15503,15 +16172,6 @@
                             "employees",
                             "{{eei_emp_number}}"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -15580,6 +16240,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{eei_emp_number}}/job",
                           "host": [
@@ -15591,15 +16260,6 @@
                             "{{eei_emp_number}}",
                             "job"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -15607,51 +16267,6 @@
                     {
                       "name": "PIM-420 get the employee data export with the filters of the row",
                       "event": [
-                        {
-                          "listen": "prerequest",
-                          "script": {
-                            "exec": [
-                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
-                              "const cell = key => norm(pm.iterationData.get(key));",
-                              "if (!pm.environment.get(\"eei_emp_number\")) {",
-                              "    throw new Error(\"Precondition failed: eei_emp_number not set by PIM-417\");",
-                              "}",
-                              "[\"eei_query\", \"locationId\", \"subunitId\", \"employmentStatusId\"].forEach(key => {",
-                              "    if (cell(key).trim() === \"\") {",
-                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
-                              "    }",
-                              "});",
-                              "// date placeholders are computed in UTC so the row stays valid on any day",
-                              "const today = new Date().toISOString().split(\"T\")[0];",
-                              "const future = new Date(Date.now() + 365 * 86400000).toISOString().split(\"T\")[0];",
-                              "const resolve = text => text",
-                              "    .split(\"{TODAY}\").join(today)",
-                              "    .split(\"{FUTURE_DATETIME}\").join(`${future} 00:00:00`)",
-                              "    .split(\"{FUTURE_DATE}\").join(future)",
-                              "    .split(\"{LOC}\").join(cell(\"locationId\"))",
-                              "    .split(\"{SUB}\").join(cell(\"subunitId\"))",
-                              "    .split(\"{STATUS}\").join(cell(\"employmentStatusId\"));",
-                              "// eei_query holds key=value pairs separated by \"&\" (blank = no query string)",
-                              "const pairs = [];",
-                              "if (cell(\"eei_query\") !== \"\") {",
-                              "    resolve(cell(\"eei_query\")).split(\"&\").forEach(pair => {",
-                              "        const at = pair.indexOf(\"=\");",
-                              "        if (at < 1) {",
-                              "            throw new Error(`Test data error: \"${pair}\" in eei_query is not key=value`);",
-                              "        }",
-                              "        pairs.push({ key: pair.slice(0, at), value: pair.slice(at + 1) });",
-                              "    });",
-                              "}",
-                              "pm.request.url.addQueryParams(pairs);",
-                              "// paged rows also send limit and offset; the unpaged query is kept for the comparison in the tests",
-                              "pm.variables.set(\"eei_unpagedQuery\", JSON.stringify(pairs));",
-                              "if (cell(\"eei_limit\") !== \"\") {",
-                              "    pm.request.url.addQueryParams([{ key: \"limit\", value: cell(\"eei_limit\") }, { key: \"offset\", value: cell(\"eei_offset\") }]);",
-                              "}"
-                            ],
-                            "type": "text/javascript"
-                          }
-                        },
                         {
                           "listen": "test",
                           "script": {
@@ -15748,6 +16363,51 @@
                             ],
                             "type": "text/javascript"
                           }
+                        },
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "if (!pm.environment.get(\"eei_emp_number\")) {",
+                              "    throw new Error(\"Precondition failed: eei_emp_number not set by PIM-417\");",
+                              "}",
+                              "[\"eei_query\", \"locationId\", \"subunitId\", \"employmentStatusId\"].forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "// date placeholders are computed in UTC so the row stays valid on any day",
+                              "const today = new Date().toISOString().split(\"T\")[0];",
+                              "const future = new Date(Date.now() + 365 * 86400000).toISOString().split(\"T\")[0];",
+                              "const resolve = text => text",
+                              "    .split(\"{TODAY}\").join(today)",
+                              "    .split(\"{FUTURE_DATETIME}\").join(`${future} 00:00:00`)",
+                              "    .split(\"{FUTURE_DATE}\").join(future)",
+                              "    .split(\"{LOC}\").join(cell(\"locationId\"))",
+                              "    .split(\"{SUB}\").join(cell(\"subunitId\"))",
+                              "    .split(\"{STATUS}\").join(cell(\"employmentStatusId\"));",
+                              "// eei_query holds key=value pairs separated by \"&\" (blank = no query string)",
+                              "const pairs = [];",
+                              "if (cell(\"eei_query\") !== \"\") {",
+                              "    resolve(cell(\"eei_query\")).split(\"&\").forEach(pair => {",
+                              "        const at = pair.indexOf(\"=\");",
+                              "        if (at < 1) {",
+                              "            throw new Error(`Test data error: \"${pair}\" in eei_query is not key=value`);",
+                              "        }",
+                              "        pairs.push({ key: pair.slice(0, at), value: pair.slice(at + 1) });",
+                              "    });",
+                              "}",
+                              "pm.request.url.addQueryParams(pairs);",
+                              "// paged rows also send limit and offset; the unpaged query is kept for the comparison in the tests",
+                              "pm.variables.set(\"eei_unpagedQuery\", JSON.stringify(pairs));",
+                              "if (cell(\"eei_limit\") !== \"\") {",
+                              "    pm.request.url.addQueryParams([{ key: \"limit\", value: cell(\"eei_limit\") }, { key: \"offset\", value: cell(\"eei_offset\") }]);",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
                         }
                       ],
                       "request": {
@@ -15839,6 +16499,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{eei_emp_number}}/termination-record",
                           "host": [
@@ -15850,15 +16519,6 @@
                             "{{eei_emp_number}}",
                             "termination-record"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -44117,251 +44777,323 @@
           "name": "Leave",
           "item": [
             {
-              "name": "Leave Types",
+              "name": "add-leave-type",
               "item": [
                 {
-                  "name": "add-leave-type",
-                  "item": [
+                  "name": "get-location-before-add-leave-type",
+                  "event": [
                     {
-                      "name": "add-leave-type",
-                      "event": [
-                        {
-                          "listen": "prerequest",
-                          "script": {
-                            "exec": [
-                              "// All checks run first: an error thrown after pm.sendRequest is queued is swallowed and the",
-                              "// request is still sent, so the token request is the last step of this script.",
-                              "",
-                              "// clear values left over from earlier iterations or runs",
-                              "pm.environment.unset(\"leaveTypeId\");",
-                              "",
-                              "// Leave types need an API user with leave_types create permission: this request uses its own",
-                              "// OAuth client (password grant) instead of the collection token. Client id/secret come from the",
-                              "// environment (leaveTypeClientID, leaveTypeClientSecret); never hard-code them here.",
-                              "// pm.variables resolves environment, collection and global scope.",
-                              "const ltClientId = pm.variables.get(\"leaveTypeClientID\");",
-                              "const ltClientSecret = pm.variables.get(\"leaveTypeClientSecret\");",
-                              "if (!ltClientId || !ltClientSecret) {",
-                              "    throw new Error(\"Precondition failed: set leaveTypeClientID and leaveTypeClientSecret in the QA environment\");",
-                              "}",
-                              "",
-                              "const rawCell = key => {",
-                              "    const v = pm.iterationData.get(key);",
-                              "    return (v === null || v === undefined) ? \"\" : String(v).trim();",
-                              "};",
-                              "",
-                              "if (rawCell(\"lt_operationalCountryId\") === \"\") {",
-                              "    throw new Error(\"No CSV row: run this request in the Collection Runner / Newman with Test-data/Leave/Leave-Types/add-leave-type.csv\");",
-                              "}",
-                              "",
-                              "// JSON-literal columns: \"8\" = string, 8 = number, true / false / null; blank = key not sent",
-                              "const jsonCell = key => {",
-                              "    const v = rawCell(key);",
-                              "    if (v === \"\") {",
-                              "        return undefined;",
-                              "    }",
-                              "    try {",
-                              "        return JSON.parse(v);",
-                              "    } catch (e) {",
-                              "        throw new Error(`CSV column ${key} must hold a JSON literal, got: ${v}`);",
-                              "    }",
-                              "};",
-                              "",
-                              "// plain-text columns: {NULL} = send null; blank = key not sent",
-                              "const textCell = key => {",
-                              "    const v = rawCell(key);",
-                              "    if (v === \"\") {",
-                              "        return undefined;",
-                              "    }",
-                              "    return v === \"{NULL}\" ? null : v;",
-                              "};",
-                              "",
-                              "const leaveTypeName = `LEAVE-LT-${Date.now().toString().slice(-6)} ${rawCell(\"lt_name\")}`.trim();",
-                              "",
-                              "// undefined values are dropped by JSON.stringify, so blank cells are not sent; null is sent",
-                              "const body = {",
-                              "    name: leaveTypeName,",
-                              "    short_name: textCell(\"lt_shortName\"),",
-                              "    operational_country_id: jsonCell(\"lt_operationalCountryId\"),",
-                              "    hour_based: jsonCell(\"lt_hourBased\"),",
-                              "    is_short_term: jsonCell(\"lt_isShortTerm\"),",
-                              "    exclude_in_reports_if_no_entitlement: jsonCell(\"lt_excludeInReports\"),",
-                              "    include_in_bradford_factor_report: jsonCell(\"lt_includeInBradford\"),",
-                              "    employee_nominee_enabled: jsonCell(\"lt_employeeNominee\")",
-                              "};",
-                              "",
-                              "pm.variables.set(\"requestBody\", JSON.stringify(body));",
-                              "pm.variables.set(\"leaveTypeName\", leaveTypeName);",
-                              "",
-                              "// token for this request's Bearer auth; refreshed 60s before expiry",
-                              "const ltTokenExpiry = Number(pm.environment.get(\"leaveTypeTokenExpiresAt\") || 0);",
-                              "if (!pm.environment.get(\"leaveTypeAccessToken\") || Date.now() > ltTokenExpiry - 60000) {",
-                              "    pm.sendRequest({",
-                              "        url: `${pm.environment.get(\"baseURL\")}/oauth/issueToken`,",
-                              "        method: \"POST\",",
-                              "        header: { \"Content-Type\": \"application/json\" },",
-                              "        body: {",
-                              "            mode: \"raw\",",
-                              "            raw: JSON.stringify({",
-                              "                client_id: ltClientId,",
-                              "                client_secret: ltClientSecret,",
-                              "                grant_type: \"password\",",
-                              "                username: pm.environment.get(\"userName\"),",
-                              "                password: pm.environment.get(\"password\")",
-                              "            })",
-                              "        }",
-                              "    }, (err, res) => {",
-                              "        if (err || res.code !== 200) {",
-                              "            // no usable token: the request goes out without one and fails with 401",
-                              "            pm.environment.unset(\"leaveTypeAccessToken\");",
-                              "            pm.environment.unset(\"leaveTypeTokenExpiresAt\");",
-                              "            console.error(\"Leave type token request failed\", err || res.code);",
-                              "            return;",
-                              "        }",
-                              "        const tokenBody = res.json();",
-                              "        // side effect: consumed by this request's Bearer auth ({{leaveTypeAccessToken}})",
-                              "        pm.environment.set(\"leaveTypeAccessToken\", tokenBody.access_token);",
-                              "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
-                              "    });",
-                              "}",
-                              ""
-                            ],
-                            "type": "text/javascript"
-                          }
-                        },
-                        {
-                          "listen": "test",
-                          "script": {
-                            "exec": [
-                              "const rawCell = key => {",
-                              "    const v = pm.iterationData.get(key);",
-                              "    return (v === null || v === undefined) ? \"\" : String(v).trim();",
-                              "};",
-                              "",
-                              "// expected columns: \"true\"/\"false\" = boolean, {NULL} = null, blank = not checked",
-                              "const expectedCell = key => {",
-                              "    const v = rawCell(key);",
-                              "    if (v === \"\") {",
-                              "        return undefined;",
-                              "    }",
-                              "    if (v === \"{NULL}\") {",
-                              "        return null;",
-                              "    }",
-                              "    if (v === \"true\" || v === \"false\") {",
-                              "        return v === \"true\";",
-                              "    }",
-                              "    return v;",
-                              "};",
-                              "",
-                              "if (rawCell(\"expectedStatus\") === \"\") {",
-                              "    throw new Error(\"No CSV row: expectedStatus is missing - run with Test-data/Leave/Leave-Types/add-leave-type.csv\");",
-                              "}",
-                              "const expectedStatus = Number(rawCell(\"expectedStatus\"));",
-                              "",
-                              "// error bodies can be plain text (e.g. 403 \"Unauthorized\"), so parse safely",
-                              "let response = {};",
-                              "try {",
-                              "    response = pm.response.json() || {};",
-                              "} catch (e) {",
-                              "    response = {};",
-                              "}",
-                              "const responseData = response.data || {};",
-                              "",
-                              "pm.test(`Status code is ${expectedStatus}`, function () {",
-                              "    pm.response.to.have.status(expectedStatus);",
-                              "});",
-                              "",
-                              "if (pm.response.code === 200) {",
-                              "",
-                              "    pm.test(\"Response matches the add leave type schema\", function () {",
-                              "        const raw = pm.collectionVariables.get(\"addLeaveTypeSchema\");",
-                              "        pm.expect(raw, \"addLeaveTypeSchema fixture is missing\").to.be.a(\"string\").and.not.empty;",
-                              "        pm.response.to.have.jsonSchema(JSON.parse(raw));",
-                              "    });",
-                              "",
-                              "    pm.test(\"Leave type is created\", function () {",
-                              "        pm.expect(response.success, \"success\").to.eql(true);",
-                              "        pm.expect(String(responseData.id), \"id\").to.match(/^\\d+$/);",
-                              "        pm.expect(responseData.deleted, \"deleted\").to.eql(\"0\");",
-                              "    });",
-                              "",
-                              "    pm.test(\"Leave type details match what was sent\", function () {",
-                              "        pm.expect(responseData.name, \"name\").to.eql(pm.variables.get(\"leaveTypeName\"));",
-                              "",
-                              "        const fields = {",
-                              "            short_name: \"lt_expectedShortName\",",
-                              "            hour_based: \"lt_expectedHourBased\",",
-                              "            is_short_term: \"lt_expectedIsShortTerm\",",
-                              "            exclude_in_reports_if_no_entitlement: \"lt_expectedExcludeInReports\",",
-                              "            include_in_bradford_factor_report: \"lt_expectedIncludeInBradford\",",
-                              "            employee_nominee_enabled: \"lt_expectedEmployeeNominee\"",
-                              "        };",
-                              "        Object.keys(fields).forEach(field => {",
-                              "            const expected = expectedCell(fields[field]);",
-                              "            if (expected !== undefined) {",
-                              "                pm.expect(responseData[field], field).to.eql(expected);",
-                              "            }",
-                              "        });",
-                              "    });",
-                              "",
-                              "    pm.test(\"Leave type is linked to the operational country\", function () {",
-                              "        const country = responseData.OperationalCountry || {};",
-                              "        pm.expect(country.country_code, \"OperationalCountry.country_code\").to.eql(expectedCell(\"lt_expectedCountryCode\"));",
-                              "        pm.expect(String(responseData.operational_country_id), \"operational_country_id\").to.eql(String(country.id));",
-                              "    });",
-                              "",
-                              "    // side effect: id of the created leave type, for read-back / teardown",
-                              "    if (responseData.id) {",
-                              "        pm.environment.set(\"leaveTypeId\", responseData.id);",
-                              "    }",
-                              "}",
-                              ""
-                            ],
-                            "type": "text/javascript"
-                          }
-                        }
-                      ],
-                      "request": {
-                        "auth": {
-                          "type": "bearer",
-                          "bearer": [
-                            {
-                              "key": "token",
-                              "value": "{{leaveTypeAccessToken}}",
-                              "type": "string"
-                            }
-                          ]
-                        },
-                        "method": "POST",
-                        "header": [
-                          {
-                            "key": "Content-Type",
-                            "value": "application/json"
-                          }
-                        ],
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
-                        },
-                        "url": {
-                          "raw": "{{baseURL}}/api/leaveTypes",
-                          "host": [
-                            "{{baseURL}}"
-                          ],
-                          "path": [
-                            "api",
-                            "leaveTypes"
-                          ]
-                        }
-                      },
-                      "response": []
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "const cell = key => {",
+                          "    const v = pm.iterationData.get(key);",
+                          "",
+                          "    if (v === null || v === undefined) return \"\";",
+                          "",
+                          "    const cleaned = String(v).trim().replace(/^[\"']|[\"']$/g, \"\");",
+                          "",
+                          "    return cleaned === \"\" ? \"\" : Number(cleaned);",
+                          "};",
+                          "",
+                          "const locationID = cell(\"lt_operationalCountryId\");",
+                          "if (!locationID){",
+                          "    throw new Error(\"locationID is required\");",
+                          "}",
+                          "pm.variables.set(\"locationID\", locationID)"
+                        ]
+                      }
+                    },
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "const response = (pm.response.json()).data || {};",
+                          "",
+                          "if (response){",
+                          "    pm.test(\"Status code is 200\", function () {",
+                          "    pm.response.to.have.status(200);",
+                          "    });",
+                          "",
+                          "    pm.test(\"Response should have data\", function () {",
+                          "        pm.expect(response).to.not.be.empty;    ",
+                          "    });",
+                          "",
+                          "    pm.variables.set(\"locationData\", response)",
+                          "}",
+                          "else {",
+                          "    throw new Error (\"No response return\");",
+                          "}"
+                        ]
+                      }
                     }
-                  ]
+                  ],
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseURL}}/api/locations/{{locationID}}",
+                      "host": [
+                        "{{baseURL}}"
+                      ],
+                      "path": [
+                        "api",
+                        "locations",
+                        "{{locationID}}"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "add-leave-type",
+                  "event": [
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "// All checks run first: an error thrown after pm.sendRequest is queued is swallowed and the",
+                          "// request is still sent, so the token request is the last step of this script.",
+                          "",
+                          "// clear values left over from earlier iterations or runs",
+                          "pm.environment.unset(\"leaveTypeId\");",
+                          "",
+                          "// Leave types need an API user with leave_types create permission: this request uses its own",
+                          "// OAuth client (password grant) instead of the collection token. Client id/secret come from the",
+                          "// environment (leaveTypeClientID, leaveTypeClientSecret); never hard-code them here.",
+                          "// pm.variables resolves environment, collection and global scope.",
+                          "",
+                          "const ltClientId = pm.environment.get(\"leaveTypeClientID\");",
+                          "const ltClientSecret = pm.environment.get(\"leaveTypeClientSecret\");",
+                          "const clientSecret = pm.environment.get(\"clientSecret\");",
+                          "const locationData = pm.variables.get(\"locationData\");",
+                          "",
+                          "if (!ltClientId || !ltClientSecret) {",
+                          "    throw new Error(\"Precondition failed: set leaveTypeClientID and leaveTypeClientSecret in the QA environment\");",
+                          "}",
+                          "",
+                          "const rawCell = key => {",
+                          "    const v = pm.iterationData.get(key);",
+                          "    return (v === null || v === undefined) ? \"\" : String(v).trim();",
+                          "};",
+                          "",
+                          "if (rawCell(\"lt_operationalCountryId\") === \"\") {",
+                          "    throw new Error(\"No CSV row: run this request in the Collection Runner / Newman with Test-data/Leave/Leave-Types/add-leave-type.csv\");",
+                          "}",
+                          "",
+                          "// JSON-literal columns: \"8\" = string, 8 = number, true / false / null; blank = key not sent",
+                          "const jsonCell = key => {",
+                          "    const v = rawCell(key);",
+                          "    if (v === \"\") {",
+                          "        return undefined;",
+                          "    }",
+                          "    try {",
+                          "        return JSON.parse(v);",
+                          "    } catch (e) {",
+                          "        throw new Error(`CSV column ${key} must hold a JSON literal, got: ${v}`);",
+                          "    }",
+                          "};",
+                          "",
+                          "// plain-text columns: {NULL} = send null; blank = key not sent",
+                          "const textCell = key => {",
+                          "    const v = rawCell(key);",
+                          "    if (v === \"\") {",
+                          "        return undefined;",
+                          "    }",
+                          "    return v === \"{NULL}\" ? null : v;",
+                          "};",
+                          "",
+                          "const leaveTypeName = `LEAVE-LT-${Date.now().toString().slice(-6)} ${rawCell(\"lt_name\")}`.trim();",
+                          "",
+                          "// undefined values are dropped by JSON.stringify, so blank cells are not sent; null is sent",
+                          "const body = {",
+                          "    name: leaveTypeName,",
+                          "    short_name: textCell(\"lt_shortName\"),",
+                          "    operational_country_id: jsonCell(\"lt_operationalCountryId\"),",
+                          "    hour_based: jsonCell(\"lt_hourBased\"),",
+                          "    is_short_term: jsonCell(\"lt_isShortTerm\"),",
+                          "    exclude_in_reports_if_no_entitlement: jsonCell(\"lt_excludeInReports\"),",
+                          "    include_in_bradford_factor_report: jsonCell(\"lt_includeInBradford\"),",
+                          "    employee_nominee_enabled: jsonCell(\"lt_employeeNominee\")",
+                          "};",
+                          "",
+                          "pm.variables.set(\"requestBody\", JSON.stringify(body));",
+                          "pm.variables.set(\"leaveTypeName\", leaveTypeName);",
+                          "pm.variables.set(\"expectedCountryCode\", locationData.countryCode);",
+                          "",
+                          "// token for this request's Bearer auth; refreshed 60s before expiry",
+                          "const ltTokenExpiry = Number(pm.environment.get(\"leaveTypeTokenExpiresAt\") || 0);",
+                          "if (!pm.environment.get(\"leaveTypeAccessToken\") || Date.now() > ltTokenExpiry - 60000) {",
+                          "    pm.sendRequest({",
+                          "        url: `${pm.environment.get(\"baseURL\")}/oauth/issueToken`,",
+                          "        method: \"POST\",",
+                          "        header: { \"Content-Type\": \"application/json\" },",
+                          "        body: {",
+                          "            mode: \"raw\",",
+                          "            raw: JSON.stringify({",
+                          "                client_id: ltClientId,",
+                          "                client_secret: ltClientSecret,",
+                          "                grant_type: \"password\",",
+                          "                username: pm.environment.get(\"userName\"),",
+                          "                password: pm.environment.get(\"password\")",
+                          "            })",
+                          "        }",
+                          "    }, (err, res) => {",
+                          "        if (err || res.code !== 200) {",
+                          "            // no usable token: the request goes out without one and fails with 401",
+                          "            pm.environment.unset(\"leaveTypeAccessToken\");",
+                          "            pm.environment.unset(\"leaveTypeTokenExpiresAt\");",
+                          "            console.error(\"Leave type token request failed\", err || res.code);",
+                          "            return;",
+                          "        }",
+                          "        const tokenBody = res.json();",
+                          "        // side effect: consumed by this request's Bearer auth ({{leaveTypeAccessToken}})",
+                          "        pm.environment.set(\"leaveTypeAccessToken\", tokenBody.access_token);",
+                          "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
+                          "    });",
+                          "}",
+                          ""
+                        ]
+                      }
+                    },
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "const locationData = pm.variables.get(\"locationData\");",
+                          "const expectedCountryCode = pm.variables.get(\"expectedCountryCode\");",
+                          "",
+                          "console.log(pm.environment.get(\"leaveTypeAccessToken\"))",
+                          "",
+                          "const rawCell = key => {",
+                          "    const v = pm.iterationData.get(key);",
+                          "    return (v === null || v === undefined) ? \"\" : String(v).trim();",
+                          "};",
+                          "",
+                          "// expected columns: \"true\"/\"false\" = boolean, {NULL} = null, blank = not checked",
+                          "const expectedCell = key => {",
+                          "    const v = rawCell(key);",
+                          "    if (v === \"\") {",
+                          "        return undefined;",
+                          "    }",
+                          "    if (v === \"{NULL}\") {",
+                          "        return null;",
+                          "    }",
+                          "    if (v === \"true\" || v === \"false\") {",
+                          "        return v === \"true\";",
+                          "    }",
+                          "    return v;",
+                          "};",
+                          "",
+                          "if (rawCell(\"expectedStatus\") === \"\") {",
+                          "    throw new Error(\"No CSV row: expectedStatus is missing - run with Test-data/Leave/Leave-Types/add-leave-type.csv\");",
+                          "}",
+                          "const expectedStatus = Number(rawCell(\"expectedStatus\"));",
+                          "",
+                          "// error bodies can be plain text (e.g. 403 \"Unauthorized\"), so parse safely",
+                          "let response = {};",
+                          "try {",
+                          "    response = pm.response.json() || {};",
+                          "} catch (e) {",
+                          "    response = {};",
+                          "}",
+                          "const responseData = response.data || {};",
+                          "",
+                          "pm.test(`Status code is ${expectedStatus}`, function () {",
+                          "    pm.response.to.have.status(expectedStatus);",
+                          "});",
+                          "",
+                          "if (pm.response.code === 200) {",
+                          "",
+                          "    pm.test(\"Response matches the add leave type schema\", function () {",
+                          "        const raw = pm.collectionVariables.get(\"addLeaveTypeSchema\");",
+                          "        pm.expect(raw, \"addLeaveTypeSchema fixture is missing\").to.be.a(\"string\").and.not.empty;",
+                          "        pm.response.to.have.jsonSchema(JSON.parse(raw));",
+                          "    });",
+                          "",
+                          "    pm.test(\"Leave type is created\", function () {",
+                          "        pm.expect(response.success, \"success\").to.eql(true);",
+                          "        pm.expect(String(responseData.id), \"id\").to.match(/^\\d+$/);",
+                          "        pm.expect(responseData.deleted, \"deleted\").to.eql(\"0\");",
+                          "    });",
+                          "",
+                          "    pm.test(\"Leave type details match what was sent\", function () {",
+                          "        pm.expect(responseData.name, \"name\").to.eql(pm.variables.get(\"leaveTypeName\"));",
+                          "",
+                          "        const fields = {",
+                          "            short_name: \"lt_expectedShortName\",",
+                          "            hour_based: \"lt_expectedHourBased\",",
+                          "            is_short_term: \"lt_expectedIsShortTerm\",",
+                          "            exclude_in_reports_if_no_entitlement: \"lt_expectedExcludeInReports\",",
+                          "            include_in_bradford_factor_report: \"lt_expectedIncludeInBradford\",",
+                          "            employee_nominee_enabled: \"lt_expectedEmployeeNominee\"",
+                          "        };",
+                          "        Object.keys(fields).forEach(field => {",
+                          "            const expected = expectedCell(fields[field]);",
+                          "            if (expected !== undefined) {",
+                          "                pm.expect(responseData[field], field).to.eql(expected);",
+                          "            }",
+                          "        });",
+                          "    });",
+                          "",
+                          "    pm.test(\"Leave type is linked to the operational country\", function () {",
+                          "        const countryCode = locationData.countryCode || {};",
+                          "        pm.expect(countryCode, \"OperationalCountry.country_code\").to.eql(expectedCountryCode);",
+                          "    });",
+                          "",
+                          "    // side effect: id of the created leave type, for read-back / teardown",
+                          "    if (responseData.id) {",
+                          "        pm.environment.set(\"leaveTypeId\", responseData.id);",
+                          "    }",
+                          "}",
+                          ""
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{leaveTypeAccessToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{{requestBody}}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseURL}}/api/leaveTypes",
+                      "host": [
+                        "{{baseURL}}"
+                      ],
+                      "path": [
+                        "api",
+                        "leaveTypes"
+                      ]
+                    }
+                  },
+                  "response": []
                 }
               ]
             },
@@ -77609,6 +78341,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/customFieldSections",
                           "host": [
@@ -77618,15 +78359,6 @@
                             "api",
                             "customFieldSections"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -77744,6 +78476,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees",
                           "host": [
@@ -77753,15 +78494,6 @@
                             "api",
                             "employees"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -77991,6 +78723,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvTargetEmp}}/CustomFieldValues",
                           "host": [
@@ -78002,15 +78743,6 @@
                             "{{cfvTargetEmp}}",
                             "CustomFieldValues"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -78164,6 +78896,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvTerminateEmp}}/termination-record",
                           "host": [
@@ -78175,15 +78916,6 @@
                             "{{cfvTerminateEmp}}",
                             "termination-record"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -78351,6 +79083,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/customFieldSections",
                           "host": [
@@ -78360,15 +79101,6 @@
                             "api",
                             "customFieldSections"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -78501,6 +79233,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees",
                           "host": [
@@ -78510,15 +79251,6 @@
                             "api",
                             "employees"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -78636,6 +79368,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees",
                           "host": [
@@ -78645,15 +79386,6 @@
                             "api",
                             "employees"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -78883,6 +79615,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvTargetEmp}}/CustomFieldValues",
                           "host": [
@@ -78894,15 +79635,6 @@
                             "{{cfvTargetEmp}}",
                             "CustomFieldValues"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -79013,6 +79745,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvTerminateEmp}}/termination-record",
                           "host": [
@@ -79024,15 +79765,6 @@
                             "{{cfvTerminateEmp}}",
                             "termination-record"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -79186,6 +79918,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvTerminateEmp}}/termination-record",
                           "host": [
@@ -79197,15 +79938,6 @@
                             "{{cfvTerminateEmp}}",
                             "termination-record"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -79274,6 +80006,9 @@
                         }
                       ],
                       "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
                         "method": "PUT",
                         "header": [
                           {
@@ -79281,6 +80016,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvtEmpNumber}}/CustomFieldValues",
                           "host": [
@@ -79292,18 +80036,6 @@
                             "{{cfvtEmpNumber}}",
                             "CustomFieldValues"
                           ]
-                        },
-                        "auth": {
-                          "type": "noauth"
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -79395,6 +80127,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees",
                           "host": [
@@ -79404,15 +80145,6 @@
                             "api",
                             "employees"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -79579,6 +80311,15 @@
                             "value": "application/json"
                           }
                         ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
                         "url": {
                           "raw": "{{baseURL}}/api/employees/{{cfvg_inv_emp_number}}/termination-record",
                           "host": [
@@ -79590,15 +80331,6 @@
                             "{{cfvg_inv_emp_number}}",
                             "termination-record"
                           ]
-                        },
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{requestBody}}",
-                          "options": {
-                            "raw": {
-                              "language": "json"
-                            }
-                          }
                         }
                       },
                       "response": []
@@ -79654,6 +80386,9 @@
                         }
                       ],
                       "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
                         "method": "GET",
                         "header": [],
                         "url": {
@@ -79667,9 +80402,6 @@
                             "{{cfvg_req_emp}}",
                             "CustomFieldValues"
                           ]
-                        },
-                        "auth": {
-                          "type": "noauth"
                         }
                       },
                       "response": []
@@ -79724,6 +80456,9 @@
                         }
                       ],
                       "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
                         "method": "GET",
                         "header": [
                           {
@@ -79742,9 +80477,6 @@
                             "{{cfvg_req_emp}}",
                             "CustomFieldValues"
                           ]
-                        },
-                        "auth": {
-                          "type": "noauth"
                         }
                       },
                       "response": []
@@ -80109,6 +80841,25 @@
           "path": [
             "api",
             "leaveTypes"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "New Request",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseURL}}/api/locations/1",
+          "host": [
+            "{{baseURL}}"
+          ],
+          "path": [
+            "api",
+            "locations",
+            "1"
           ]
         }
       },
@@ -80481,24 +81232,20 @@
       "value": "{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"required\":[\"data\"],\"properties\":{\"data\":{\"type\":\"object\",\"required\":[\"emptySection\"],\"properties\":{\"emptySection\":{\"type\":\"boolean\"},\"customFieldCount\":{\"type\":\"integer\",\"minimum\":0},\"tabValues\":{\"type\":\"array\",\"minItems\":1,\"items\":{\"type\":\"object\",\"required\":[\"seqNo\",\"customFieldId\",\"formData\"],\"properties\":{\"seqNo\":{\"type\":\"integer\"},\"customFieldId\":{\"type\":\"string\"},\"formData\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"object\",\"required\":[\"id\",\"lable\",\"customFieldId\",\"valueType\",\"sequenceNumber\",\"fieldType\",\"type\",\"unmodifiedExtraData\",\"customFieldDisplayCondition\",\"extraData\",\"value\"],\"properties\":{\"id\":{\"type\":\"string\"},\"lable\":{\"type\":\"string\"},\"customFieldId\":{\"type\":\"string\"},\"valueType\":{\"type\":\"string\"},\"sequenceNumber\":{\"type\":\"string\"},\"fieldType\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},\"advanceTypeMap\":{\"type\":[\"object\",\"null\"]},\"unmodifiedExtraData\":{\"type\":[\"string\",\"null\"]},\"customFieldDisplayCondition\":{\"type\":\"object\"},\"extraData\":{\"type\":\"array\"},\"value\":{\"type\":[\"string\",\"number\",\"object\",\"null\"]}}}}},\"patternProperties\":{\"^customFieldValue_[0-9]+$\":{\"type\":[\"string\",\"null\"]}}}},\"emptyValues\":{\"type\":\"object\",\"required\":[\"formData\"],\"properties\":{\"formData\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"object\",\"required\":[\"id\",\"lable\",\"customFieldId\",\"valueType\",\"sequenceNumber\",\"fieldType\",\"type\",\"unmodifiedExtraData\",\"customFieldDisplayCondition\",\"extraData\",\"value\"],\"properties\":{\"id\":{\"type\":\"string\"},\"lable\":{\"type\":\"string\"},\"customFieldId\":{\"type\":\"string\"},\"valueType\":{\"type\":\"string\"},\"sequenceNumber\":{\"type\":\"string\"},\"fieldType\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},\"advanceTypeMap\":{\"type\":[\"object\",\"null\"]},\"unmodifiedExtraData\":{\"type\":[\"string\",\"null\"]},\"customFieldDisplayCondition\":{\"type\":\"object\"},\"extraData\":{\"type\":\"array\"},\"value\":{\"type\":[\"string\",\"number\",\"object\",\"null\"]}}}}}}}}}}"
     },
     {
-      "key": "addLeaveTypeSchema",
-      "value": "{ \"$schema\": \"http://json-schema.org/draft-07/schema#\",\n  \"title\": \"Leave Type API Response\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"success\": {\n      \"type\": \"boolean\"\n    },\n    \"data\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"id\": {\n          \"type\": \"string\"\n        },\n        \"name\": {\n          \"type\": \"string\"\n        },\n        \"short_name\": {\n          \"type\": \"string\"\n        },\n        \"exclude_in_reports_if_no_entitlement\": {\n          \"type\": \"boolean\"\n        },\n        \"include_in_bradford_factor_report\": {\n          \"type\": \"boolean\"\n        },\n        \"employee_nominee_enabled\": {\n          \"type\": \"boolean\"\n        },\n        \"deletable\": {\n          \"type\": \"boolean\"\n        },\n        \"leave_rule_modifiable\": {\n          \"type\": \"boolean\"\n        },\n        \"deleted\": {\n          \"type\": \"string\"\n        },\n        \"operational_country_id\": {\n          \"type\": \"string\"\n        },\n        \"hour_based\": {\n          \"type\": \"boolean\"\n        },\n        \"is_short_term\": {\n          \"type\": \"boolean\"\n        },\n        \"leaveRules\": {\n          \"type\": \"string\"\n        },\n        \"OperationalCountry\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"id\": {\n              \"type\": \"string\"\n            },\n            \"country_code\": {\n              \"type\": \"string\"\n            },\n            \"Country\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"cou_code\": {\n                  \"type\": \"string\"\n                },\n                \"name\": {\n                  \"type\": \"string\"\n                },\n                \"cou_name\": {\n                  \"type\": \"string\"\n                },\n                \"iso3\": {\n                  \"type\": \"string\"\n                },\n                \"numcode\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"cou_code\",\n                \"name\",\n                \"cou_name\",\n                \"iso3\",\n                \"numcode\"\n              ]\n            }\n          },\n          \"required\": [\n            \"id\",\n            \"country_code\",\n            \"Country\"\n          ]\n        }\n      },\n      \"required\": [\n        \"id\",\n        \"name\",\n        \"short_name\",\n        \"exclude_in_reports_if_no_entitlement\",\n        \"include_in_bradford_factor_report\",\n        \"employee_nominee_enabled\",\n        \"deletable\",\n        \"leave_rule_modifiable\",\n        \"deleted\",\n        \"operational_country_id\",\n        \"hour_based\",\n        \"is_short_term\",\n        \"leaveRules\",\n        \"OperationalCountry\"\n      ]\n    }\n  },\n  \"required\": [\n    \"success\",\n    \"data\"\n  ]\n}\n"
-    },
-    {
-      "key": "bearer_token_15dq",
-      "secret": true
+      "key": "employeeCustomFieldValuesGetSchema",
+      "value": "{\"type\":\"object\",\"required\":[\"data\",\"meta\"],\"properties\":{\"data\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"title\",\"id\",\"values\"],\"properties\":{\"title\":{\"type\":\"string\"},\"id\":{\"type\":\"string\",\"pattern\":\"^[0-9]+$\"},\"values\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"id\",\"lable\",\"customFieldId\",\"isUnique\",\"valueType\",\"sequenceNumber\",\"fieldType\",\"type\",\"mandatory\",\"customFieldDisplayCondition\",\"unmodifiedExtraData\",\"extraData\",\"value\",\"displayValue\"],\"properties\":{\"id\":{\"type\":[\"string\",\"null\"]},\"lable\":{\"type\":\"string\"},\"customFieldId\":{\"type\":\"string\",\"pattern\":\"^[0-9]+$\"},\"unique_key\":{\"type\":[\"string\",\"null\"]},\"isUnique\":{\"type\":\"boolean\"},\"valueType\":{\"type\":[\"string\",\"integer\"]},\"sequenceNumber\":{\"type\":[\"string\",\"null\"]},\"fieldType\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},\"mandatory\":{\"type\":\"boolean\"},\"customFieldDisplayCondition\":{\"type\":\"object\",\"required\":[\"customFieldId\"]},\"unmodifiedExtraData\":{\"type\":[\"string\",\"null\"]},\"extraData\":{\"type\":[\"array\",\"object\"]},\"advanceTypeMap\":{},\"value\":{\"type\":[\"string\",\"object\",\"null\"]},\"displayValue\":{\"type\":[\"string\",\"object\",\"null\"]}}}}}}},\"meta\":{\"type\":[\"array\",\"object\"]}}}"
     },
     {
       "key": "employeeCustomFieldValuesPutSchema",
       "value": "{\"type\":\"object\",\"required\":[\"data\"],\"properties\":{\"data\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"id\",\"custom_field_id\",\"section\",\"value\"],\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[0-9]+$\"},\"custom_field_id\":{\"type\":\"string\",\"pattern\":\"^[0-9]+$\"},\"section\":{\"type\":\"string\",\"pattern\":\"^[0-9]+$\"},\"value\":{\"type\":[\"string\",\"null\",\"object\"]}}}}}}"
     },
     {
-      "key": "employeeCustomFieldValuesGetSchema",
-      "value": "{\"type\":\"object\",\"required\":[\"data\",\"meta\"],\"properties\":{\"data\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"title\",\"id\",\"values\"],\"properties\":{\"title\":{\"type\":\"string\"},\"id\":{\"type\":\"string\",\"pattern\":\"^[0-9]+$\"},\"values\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"id\",\"lable\",\"customFieldId\",\"isUnique\",\"valueType\",\"sequenceNumber\",\"fieldType\",\"type\",\"mandatory\",\"customFieldDisplayCondition\",\"unmodifiedExtraData\",\"extraData\",\"value\",\"displayValue\"],\"properties\":{\"id\":{\"type\":[\"string\",\"null\"]},\"lable\":{\"type\":\"string\"},\"customFieldId\":{\"type\":\"string\",\"pattern\":\"^[0-9]+$\"},\"unique_key\":{\"type\":[\"string\",\"null\"]},\"isUnique\":{\"type\":\"boolean\"},\"valueType\":{\"type\":[\"string\",\"integer\"]},\"sequenceNumber\":{\"type\":[\"string\",\"null\"]},\"fieldType\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},\"mandatory\":{\"type\":\"boolean\"},\"customFieldDisplayCondition\":{\"type\":\"object\",\"required\":[\"customFieldId\"]},\"unmodifiedExtraData\":{\"type\":[\"string\",\"null\"]},\"extraData\":{\"type\":[\"array\",\"object\"]},\"advanceTypeMap\":{},\"value\":{\"type\":[\"string\",\"object\",\"null\"]},\"displayValue\":{\"type\":[\"string\",\"object\",\"null\"]}}}}}}},\"meta\":{\"type\":[\"array\",\"object\"]}}}"
+      "key": "addLeaveTypeSchema",
+      "value": "{ \"$schema\": \"http://json-schema.org/draft-07/schema#\",\n  \"title\": \"Leave Type API Response\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"success\": {\n      \"type\": \"boolean\"\n    },\n    \"data\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"id\": {\n          \"type\": \"string\"\n        },\n        \"name\": {\n          \"type\": \"string\"\n        },\n        \"short_name\": {\n          \"type\": \"string\"\n        },\n        \"exclude_in_reports_if_no_entitlement\": {\n          \"type\": \"boolean\"\n        },\n        \"include_in_bradford_factor_report\": {\n          \"type\": \"boolean\"\n        },\n        \"employee_nominee_enabled\": {\n          \"type\": \"boolean\"\n        },\n        \"deletable\": {\n          \"type\": \"boolean\"\n        },\n        \"leave_rule_modifiable\": {\n          \"type\": \"boolean\"\n        },\n        \"deleted\": {\n          \"type\": \"string\"\n        },\n        \"operational_country_id\": {\n          \"type\": \"string\"\n        },\n        \"hour_based\": {\n          \"type\": \"boolean\"\n        },\n        \"is_short_term\": {\n          \"type\": \"boolean\"\n        },\n        \"leaveRules\": {\n          \"type\": \"string\"\n        },\n        \"OperationalCountry\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"id\": {\n              \"type\": \"string\"\n            },\n            \"country_code\": {\n              \"type\": \"string\"\n            },\n            \"Country\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"cou_code\": {\n                  \"type\": \"string\"\n                },\n                \"name\": {\n                  \"type\": \"string\"\n                },\n                \"cou_name\": {\n                  \"type\": \"string\"\n                },\n                \"iso3\": {\n                  \"type\": \"string\"\n                },\n                \"numcode\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"cou_code\",\n                \"name\",\n                \"cou_name\",\n                \"iso3\",\n                \"numcode\"\n              ]\n            }\n          },\n          \"required\": [\n            \"id\",\n            \"country_code\",\n            \"Country\"\n          ]\n        }\n      },\n      \"required\": [\n        \"id\",\n        \"name\",\n        \"short_name\",\n        \"exclude_in_reports_if_no_entitlement\",\n        \"include_in_bradford_factor_report\",\n        \"employee_nominee_enabled\",\n        \"deletable\",\n        \"leave_rule_modifiable\",\n        \"deleted\",\n        \"operational_country_id\",\n        \"hour_based\",\n        \"is_short_term\",\n        \"leaveRules\",\n        \"OperationalCountry\"\n      ]\n    }\n  },\n  \"required\": [\n    \"success\",\n    \"data\"\n  ]\n}\n"
     },
     {
-      "key": "exportEmployeeInformationGetSchema",
-      "value": "{\"type\":\"object\",\"required\":[\"data\",\"meta\"],\"properties\":{\"data\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"Employee Number\",\"Personal-EmpNumber\",\"Personal-Employee Last Name\",\"Personal-Employee First Name\",\"Personal-Employee Middle Name\",\"Job-Location\",\"Job-Sub Unit\",\"Job-Employment Status\",\"Job-Termination Date\"],\"additionalProperties\":{\"type\":\"object\",\"required\":[\"value\"],\"properties\":{\"value\":{\"type\":\"string\"},\"error\":{\"type\":\"string\"}}}}},\"meta\":{\"type\":\"object\",\"required\":[\"recordCount\",\"errorRecordCount\"],\"properties\":{\"recordCount\":{\"type\":\"integer\",\"minimum\":0},\"errorRecordCount\":{\"type\":\"integer\",\"minimum\":0}}}}}"
+      "key": "bearer_token_15dq",
+      "secret": true
     }
   ]
 }
