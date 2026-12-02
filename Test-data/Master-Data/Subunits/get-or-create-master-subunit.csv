@@ -1,0 +1,4 @@
+"md_ref","sub_name","sub_unitId","sub_description","sub_parentRef"
+"engineering","Master Data Engineering","MD-ENG","Master data engineering unit",""
+"quality_assurance","Master Data Quality Assurance","MD-QA","Master data QA unit, under Engineering","engineering"
+"human_resources","Master Data Human Resources","MD-HR","",""
