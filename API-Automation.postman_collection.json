@@ -80845,25 +80845,6 @@
         }
       },
       "response": []
-    },
-    {
-      "name": "New Request",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseURL}}/api/locations/1",
-          "host": [
-            "{{baseURL}}"
-          ],
-          "path": [
-            "api",
-            "locations",
-            "1"
-          ]
-        }
-      },
-      "response": []
     }
   ],
   "auth": {
