@@ -1,11 +1,11 @@
 {
   "info": {
-    "_postman_id": "c7925e32-21ec-48e0-bb7c-94ab75adb207",
+    "_postman_id": "a980e72b-18cb-4f5e-9553-47628248a642",
     "name": "API-Automation",
     "description": "API automation test collection for validating OrangeHRM employee lifecycle APIs, including authentication and other related modules APIs. The collection is designed to run through Postman and Newman.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "16056352",
-    "_collection_link": "https://go.postman.co/collection/16056352-c7925e32-21ec-48e0-bb7c-94ab75adb207?source=collection_link"
+    "_collection_link": "https://go.postman.co/collection/16056352-a980e72b-18cb-4f5e-9553-47628248a642?source=collection_link"
   },
   "item": [
     {
@@ -1836,8 +1836,8 @@
                             "method": "POST",
                             "header": [
                               {
-                                "value": "application/json",
-                                "key": "Content-Type"
+                                "key": "Content-Type",
+                                "value": "application/json"
                               }
                             ],
                             "body": {
@@ -2061,8 +2061,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -2169,8 +2169,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -2277,8 +2277,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -2366,8 +2366,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -2456,8 +2456,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -2964,8 +2964,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -3072,8 +3072,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -3183,8 +3183,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -3437,8 +3437,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -3529,8 +3529,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -3619,8 +3619,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -3709,8 +3709,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -3914,8 +3914,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -4012,8 +4012,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -4404,8 +4404,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -5144,8 +5144,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -5241,8 +5241,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -5535,8 +5535,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -5637,8 +5637,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -5838,8 +5838,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -5945,8 +5945,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -6156,8 +6156,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -6243,8 +6243,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -6692,8 +6692,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -6891,8 +6891,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -7406,8 +7406,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -7791,8 +7791,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -8148,8 +8148,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -8408,8 +8408,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -9128,8 +9128,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -9284,8 +9284,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -9458,8 +9458,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -9638,8 +9638,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -10178,8 +10178,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -10615,8 +10615,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -12808,8 +12808,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -12900,8 +12900,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -13355,8 +13355,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -13518,8 +13518,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -17624,8 +17624,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -17832,8 +17832,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -17909,9 +17909,7 @@
                             {
                               "key": "jobSpecification",
                               "type": "file",
-                              "src": [
-                                "{{jt_filePath}}"
-                              ]
+                              "src": "{{jt_filePath}}"
                             }
                           ]
                         },
@@ -18138,8 +18136,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -18194,8 +18192,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -18280,8 +18278,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -18428,8 +18426,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -18600,8 +18598,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -18684,8 +18682,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -18768,8 +18766,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -18912,8 +18910,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -19151,8 +19149,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -20876,8 +20874,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -20935,8 +20933,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -22201,8 +22199,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -22294,8 +22292,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -22481,8 +22479,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -22805,8 +22803,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -28366,10 +28364,6 @@
                       "request": {
                         "method": "GET",
                         "header": [],
-                        "body": {
-                          "mode": "raw",
-                          "raw": "{{cur_body}}"
-                        },
                         "url": {
                           "raw": "{{baseURL}}/api/currencyType",
                           "host": [
@@ -28616,8 +28610,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -28982,8 +28976,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -29224,8 +29218,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -29516,8 +29510,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -29639,8 +29633,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -30903,8 +30897,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -31023,8 +31017,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -31205,8 +31199,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -31557,8 +31551,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -31643,8 +31637,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -31730,8 +31724,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -32030,8 +32024,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -32177,8 +32171,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -32506,8 +32500,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -32593,8 +32587,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -32865,8 +32859,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -33404,8 +33398,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -33515,8 +33509,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -33567,8 +33561,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -33671,8 +33665,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -33723,8 +33717,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -33851,8 +33845,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -33981,8 +33975,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -34117,8 +34111,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -34207,8 +34201,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -34297,8 +34291,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -37006,8 +37000,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -37091,8 +37085,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -37176,8 +37170,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -37283,8 +37277,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -40453,8 +40447,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -40944,8 +40938,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -41046,8 +41040,8 @@
                           ],
                           "query": [
                             {
-                              "value": "HiringManager",
-                              "key": "include"
+                              "key": "include",
+                              "value": "HiringManager"
                             }
                           ]
                         }
@@ -41647,8 +41641,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -41746,8 +41740,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -42138,8 +42132,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -42622,8 +42616,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -42718,8 +42712,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -42837,8 +42831,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -42956,8 +42950,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -43075,8 +43069,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -43194,8 +43188,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -43268,8 +43262,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -43514,8 +43508,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -43601,8 +43595,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -43678,8 +43672,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -43911,8 +43905,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -44012,8 +44006,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -44120,8 +44114,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -44662,8 +44656,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -44739,8 +44733,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -44853,7 +44847,6 @@
                     {
                       "listen": "prerequest",
                       "script": {
-                        "type": "text/javascript",
                         "exec": [
                           "// All checks run first: an error thrown after pm.sendRequest is queued is swallowed and the",
                           "// request is still sent, so the token request is the last step of this script.",
@@ -44868,7 +44861,6 @@
                           "",
                           "const ltClientId = pm.environment.get(\"leaveTypeClientID\");",
                           "const ltClientSecret = pm.environment.get(\"leaveTypeClientSecret\");",
-                          "const clientSecret = pm.environment.get(\"clientSecret\");",
                           "const locationData = pm.variables.get(\"locationData\");",
                           "",
                           "if (!ltClientId || !ltClientSecret) {",
@@ -44912,7 +44904,7 @@
                           "const body = {",
                           "    name: leaveTypeName,",
                           "    short_name: textCell(\"lt_shortName\"),",
-                          "    operational_country_id: jsonCell(\"lt_operationalCountryId\"),",
+                          "    operational_country_id: \"1\",",
                           "    hour_based: jsonCell(\"lt_hourBased\"),",
                           "    is_short_term: jsonCell(\"lt_isShortTerm\"),",
                           "    exclude_in_reports_if_no_entitlement: jsonCell(\"lt_excludeInReports\"),",
@@ -44926,6 +44918,8 @@
                           "",
                           "// token for this request's Bearer auth; refreshed 60s before expiry",
                           "const ltTokenExpiry = Number(pm.environment.get(\"leaveTypeTokenExpiresAt\") || 0);",
+                          "// session cookies are not sent: the request has \"Disable cookie jar\" on (protocolProfileBehavior.disableCookies).",
+                          "// A session cookie sent with this token makes the API return 401 token_user_not_matched.",
                           "if (!pm.environment.get(\"leaveTypeAccessToken\") || Date.now() > ltTokenExpiry - 60000) {",
                           "    pm.sendRequest({",
                           "        url: `${pm.environment.get(\"baseURL\")}/oauth/issueToken`,",
@@ -44956,18 +44950,16 @@
                           "    });",
                           "}",
                           ""
-                        ]
+                        ],
+                        "type": "text/javascript"
                       }
                     },
                     {
                       "listen": "test",
                       "script": {
-                        "type": "text/javascript",
                         "exec": [
                           "const locationData = pm.variables.get(\"locationData\");",
                           "const expectedCountryCode = pm.variables.get(\"expectedCountryCode\");",
-                          "",
-                          "console.log(pm.environment.get(\"leaveTypeAccessToken\"))",
                           "",
                           "const rawCell = key => {",
                           "    const v = pm.iterationData.get(key);",
@@ -45051,26 +45043,29 @@
                           "    }",
                           "}",
                           ""
-                        ]
+                        ],
+                        "type": "text/javascript"
                       }
                     }
                   ],
+                  "protocolProfileBehavior": {
+                    "disabledSystemHeaders": {
+                      "content-type": true
+                    }
+                  },
                   "request": {
                     "auth": {
-                      "type": "bearer",
-                      "bearer": [
-                        {
-                          "key": "token",
-                          "value": "{{leaveTypeAccessToken}}",
-                          "type": "string"
-                        }
-                      ]
+                      "type": "noauth"
                     },
                     "method": "POST",
                     "header": [
                       {
                         "key": "Content-Type",
                         "value": "application/json"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{leaveTypeAccessToken}}"
                       }
                     ],
                     "body": {
@@ -45082,6 +45077,114 @@
                         }
                       }
                     },
+                    "url": {
+                      "raw": "{{baseURL}}/api/leaveTypes",
+                      "host": [
+                        "{{baseURL}}"
+                      ],
+                      "path": [
+                        "api",
+                        "leaveTypes"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Get-leave-type-after-add",
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "exec": [
+                          "const rawCell = key => {",
+                          "    const v = pm.iterationData.get(key);",
+                          "    return (v === null || v === undefined) ? \"\" : String(v).trim();",
+                          "};",
+                          "",
+                          "// expected columns: \"true\"/\"false\" = boolean, {NULL} = null, blank = not checked",
+                          "const expectedCell = key => {",
+                          "    const v = rawCell(key);",
+                          "    if (v === \"\") {",
+                          "        return undefined;",
+                          "    }",
+                          "    if (v === \"{NULL}\") {",
+                          "        return null;",
+                          "    }",
+                          "    if (v === \"true\" || v === \"false\") {",
+                          "        return v === \"true\";",
+                          "    }",
+                          "    return v;",
+                          "};",
+                          "",
+                          "const leaveTypeId = pm.environment.get(\"leaveTypeId\");",
+                          "const leaveTypeGetSchema = pm.collectionVariables.get(\"getLeaveTypeSchema\");",
+                          "let response = {};",
+                          "try {",
+                          "    response = pm.response.json() || {};",
+                          "} catch (e) {",
+                          "    response = {};",
+                          "    return;",
+                          "}",
+                          "",
+                          "pm.test(\"Check if the response status code is 200\", () => {",
+                          "    pm.response.to.have.status(200);",
+                          "});",
+                          "",
+                          "pm.test(\"Validate the response schema\", () => {",
+                          "    pm.response.to.have.jsonSchema(JSON.parse(leaveTypeGetSchema));",
+                          "})",
+                          "",
+                          "const responseData = response.data || [];",
+                          "",
+                          "// find() returns the matching object (filter() would return an array); ids compared as strings",
+                          "const filteredData = responseData.find(val => String(val.id) === String(leaveTypeId));",
+                          "",
+                          "if (!filteredData){",
+                          "    throw new Error (\"Cannot find the added leave type from the leave list\");",
+                          "}",
+                          "",
+                          "pm.test(\"Leave type details match what was sent\", function () {",
+                          "        pm.expect(filteredData.name, \"name\").to.eql(pm.variables.get(\"leaveTypeName\"));",
+                          "        const fields = {",
+                          "            short_name: \"lt_expectedShortName\",",
+                          "            hour_based: \"lt_expectedHourBased\",",
+                          "            is_short_term: \"lt_expectedIsShortTerm\",",
+                          "            exclude_in_reports_if_no_entitlement: \"lt_expectedExcludeInReports\",",
+                          "            include_in_bradford_factor_report: \"lt_expectedIncludeInBradford\",",
+                          "            employee_nominee_enabled: \"lt_expectedEmployeeNominee\"",
+                          "        };",
+                          "        Object.keys(fields).forEach(field => {",
+                          "            const expected = expectedCell(fields[field]);",
+                          "            if (expected !== undefined) {",
+                          "                pm.expect(filteredData[field], field).to.eql(expected);",
+                          "            }",
+                          "        });",
+                          "    });",
+                          "",
+                          "",
+                          ""
+                        ],
+                        "type": "text/javascript"
+                      }
+                    },
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "exec": [
+                          "const leaveTypeID = pm.environment.get(\"leaveTypeId\");",
+                          "",
+                          "if (!leaveTypeID){",
+                          "    throw new Error(\"Leave type has not been set\");",
+                          "}"
+                        ],
+                        "type": "text/javascript"
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "GET",
+                    "header": [],
                     "url": {
                       "raw": "{{baseURL}}/api/leaveTypes",
                       "host": [
@@ -45952,8 +46055,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -46041,8 +46144,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -46142,8 +46245,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -49570,8 +49673,8 @@
                         "method": "GET",
                         "header": [
                           {
-                            "value": "{{authorizationHeader}}",
-                            "key": "Authorization"
+                            "key": "Authorization",
+                            "value": "{{authorizationHeader}}"
                           }
                         ],
                         "url": {
@@ -53906,8 +54009,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "{{authorizationHeader}}",
-                            "key": "Authorization"
+                            "key": "Authorization",
+                            "value": "{{authorizationHeader}}"
                           }
                         ],
                         "body": {
@@ -54435,8 +54538,8 @@
                         "method": "GET",
                         "header": [
                           {
-                            "value": "{{authorizationHeader}}",
-                            "key": "Authorization"
+                            "key": "Authorization",
+                            "value": "{{authorizationHeader}}"
                           }
                         ],
                         "url": {
@@ -55910,8 +56013,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -56200,8 +56303,8 @@
                         "method": "GET",
                         "header": [
                           {
-                            "value": "{{authorizationHeader}}",
-                            "key": "Authorization"
+                            "key": "Authorization",
+                            "value": "{{authorizationHeader}}"
                           }
                         ],
                         "url": {
@@ -56339,8 +56442,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -56540,8 +56643,8 @@
                         "method": "GET",
                         "header": [
                           {
-                            "value": "{{authorizationHeader}}",
-                            "key": "Authorization"
+                            "key": "Authorization",
+                            "value": "{{authorizationHeader}}"
                           }
                         ],
                         "url": {
@@ -56676,8 +56779,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -57695,8 +57798,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -58414,8 +58517,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -58578,8 +58681,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -58963,8 +59066,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -59185,8 +59288,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -59265,8 +59368,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -59350,8 +59453,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -59738,8 +59841,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -59825,8 +59928,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -60208,8 +60311,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -60624,8 +60727,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -60940,8 +61043,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -61026,8 +61129,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -61090,8 +61193,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -61449,8 +61552,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -61623,8 +61726,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -61755,8 +61858,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -61993,8 +62096,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -62079,8 +62182,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -62166,8 +62269,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -62336,8 +62439,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -62524,8 +62627,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -62945,8 +63048,8 @@
                         "method": "GET",
                         "header": [
                           {
-                            "value": "{{authorizationHeader}}",
-                            "key": "Authorization"
+                            "key": "Authorization",
+                            "value": "{{authorizationHeader}}"
                           }
                         ],
                         "url": {
@@ -63157,8 +63260,8 @@
                         "method": "GET",
                         "header": [
                           {
-                            "value": "{{authorizationHeader}}",
-                            "key": "Authorization"
+                            "key": "Authorization",
+                            "value": "{{authorizationHeader}}"
                           }
                         ],
                         "url": {
@@ -63409,8 +63512,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -64924,8 +65027,8 @@
                         "method": "GET",
                         "header": [
                           {
-                            "value": "{{authorizationHeader}}",
-                            "key": "Authorization"
+                            "key": "Authorization",
+                            "value": "{{authorizationHeader}}"
                           }
                         ],
                         "url": {
@@ -66950,8 +67053,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -67057,8 +67160,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -67400,8 +67503,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -67630,8 +67733,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -67792,8 +67895,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -67908,8 +68011,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -68017,8 +68120,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -68084,8 +68187,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -68180,8 +68283,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -68262,8 +68365,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -68378,8 +68481,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -68696,8 +68799,8 @@
                           ],
                           "query": [
                             {
-                              "value": "HiringManager",
-                              "key": "include"
+                              "key": "include",
+                              "value": "HiringManager"
                             }
                           ]
                         }
@@ -68741,8 +68844,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -68822,8 +68925,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -69091,8 +69194,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -69271,8 +69374,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -69418,8 +69521,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -70407,8 +70510,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -70507,8 +70610,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -70856,8 +70959,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -70946,8 +71049,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -71129,8 +71232,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -71318,8 +71421,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -71451,8 +71554,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -71551,8 +71654,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -71789,8 +71892,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -71972,8 +72075,8 @@
                         "method": "DELETE",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -72148,8 +72251,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -72402,8 +72505,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -73134,8 +73237,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -73506,8 +73609,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -74912,8 +75015,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -75008,8 +75111,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -75387,8 +75490,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -75499,8 +75602,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -75578,8 +75681,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -75706,8 +75809,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -75799,8 +75902,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -75983,8 +76086,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -76081,8 +76184,8 @@
                         "method": "PATCH",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -76279,8 +76382,8 @@
                         "method": "POST",
                         "header": [
                           {
-                            "value": "application/json",
-                            "key": "Content-Type"
+                            "key": "Content-Type",
+                            "value": "application/json"
                           }
                         ],
                         "body": {
@@ -80799,7 +80902,7 @@
         "header": [],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"client_id\": \"testleave\",\n  \"client_secret\": \"e29aeeeec64d7d0d1fc39f36237e9b9c\",\n  \"grant_type\": \"password\",\n  \"username\": \"_ohrmSysAdmin_\",\n  \"password\": \"admin@OHRM123\"\n}",
+          "raw": "{\n  \"client_id\": \"leave-type\",\n  \"client_secret\": \"ea35aa2b46a9a74f00ebb94b66f056a1\",\n  \"grant_type\": \"password\",\n  \"username\": \"admin\",\n  \"password\": \"admin@OHRM123\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -80821,18 +80924,47 @@
     },
     {
       "name": "New Request",
+      "protocolProfileBehavior": {
+        "disableBodyPruning": true
+      },
       "request": {
-        "method": "DELETE",
-        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{bearer_token_0twr}}"
+          }
+        ],
         "body": {
           "mode": "raw",
-          "raw": "{\n        \"name\":\"Test\",\n        \"short_name\":\"WFH\",\n         \"exclude_in_reports_if_no_entitlement\":false,\n         \"hour_based\":false,\n         \"is_short_term\":true,\n         \"include_in_bradford_factor_report\":false,\n         \"operational_country_id\":\"1\",\n         \"employee_nominee_enabled\":false\n}",
+          "raw": "",
           "options": {
             "raw": {
               "language": "json"
             }
           }
         },
+        "url": {
+          "raw": "{{baseURL}}/api/leaveTypes",
+          "host": [
+            "{{baseURL}}"
+          ],
+          "path": [
+            "api",
+            "leaveTypes"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "New Request",
+      "request": {
+        "method": "GET",
+        "header": [],
         "url": {
           "raw": "{{baseURL}}/api/leaveTypes",
           "host": [
@@ -81225,8 +81357,8 @@
       "value": "{ \"$schema\": \"http://json-schema.org/draft-07/schema#\",\n  \"title\": \"Leave Type API Response\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"success\": {\n      \"type\": \"boolean\"\n    },\n    \"data\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"id\": {\n          \"type\": \"string\"\n        },\n        \"name\": {\n          \"type\": \"string\"\n        },\n        \"short_name\": {\n          \"type\": \"string\"\n        },\n        \"exclude_in_reports_if_no_entitlement\": {\n          \"type\": \"boolean\"\n        },\n        \"include_in_bradford_factor_report\": {\n          \"type\": \"boolean\"\n        },\n        \"employee_nominee_enabled\": {\n          \"type\": \"boolean\"\n        },\n        \"deletable\": {\n          \"type\": \"boolean\"\n        },\n        \"leave_rule_modifiable\": {\n          \"type\": \"boolean\"\n        },\n        \"deleted\": {\n          \"type\": \"string\"\n        },\n        \"operational_country_id\": {\n          \"type\": \"string\"\n        },\n        \"hour_based\": {\n          \"type\": \"boolean\"\n        },\n        \"is_short_term\": {\n          \"type\": \"boolean\"\n        },\n        \"leaveRules\": {\n          \"type\": \"string\"\n        },\n        \"OperationalCountry\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"id\": {\n              \"type\": \"string\"\n            },\n            \"country_code\": {\n              \"type\": \"string\"\n            },\n            \"Country\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"cou_code\": {\n                  \"type\": \"string\"\n                },\n                \"name\": {\n                  \"type\": \"string\"\n                },\n                \"cou_name\": {\n                  \"type\": \"string\"\n                },\n                \"iso3\": {\n                  \"type\": \"string\"\n                },\n                \"numcode\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"cou_code\",\n                \"name\",\n                \"cou_name\",\n                \"iso3\",\n                \"numcode\"\n              ]\n            }\n          },\n          \"required\": [\n            \"id\",\n            \"country_code\",\n            \"Country\"\n          ]\n        }\n      },\n      \"required\": [\n        \"id\",\n        \"name\",\n        \"short_name\",\n        \"exclude_in_reports_if_no_entitlement\",\n        \"include_in_bradford_factor_report\",\n        \"employee_nominee_enabled\",\n        \"deletable\",\n        \"leave_rule_modifiable\",\n        \"deleted\",\n        \"operational_country_id\",\n        \"hour_based\",\n        \"is_short_term\",\n        \"leaveRules\",\n        \"OperationalCountry\"\n      ]\n    }\n  },\n  \"required\": [\n    \"success\",\n    \"data\"\n  ]\n}\n"
     },
     {
-      "key": "bearer_token_15dq",
-      "secret": true
+      "key": "getLeaveTypeSchema",
+      "value": "{\"$schema\": \"http://json-schema.org/draft-07/schema#\",\n  \"title\": \"Leave Types List Response\",\n  \"type\": \"object\",\n  \"required\": [\"data\", \"meta\"],\n  \"additionalProperties\": false,\n  \"properties\": {\n    \"data\": {\n      \"type\": \"array\",\n      \"items\": { \"$ref\": \"#/definitions/leaveType\" }\n    },\n    \"meta\": {\n      \"type\": \"object\",\n      \"required\": [\"count\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"count\": { \"type\": \"integer\", \"minimum\": 0 }\n      }\n    }\n  },\n  \"definitions\": {\n    \"numericString\": {\n      \"type\": \"string\",\n      \"pattern\": \"^[0-9]+$\"\n    },\n    \"leaveType\": {\n      \"type\": \"object\",\n      \"required\": [\n        \"id\",\n        \"name\",\n        \"short_name\",\n        \"exclude_in_reports_if_no_entitlement\",\n        \"include_in_bradford_factor_report\",\n        \"employee_nominee_enabled\",\n        \"deletable\",\n        \"leave_rule_modifiable\",\n        \"deleted\",\n        \"operational_country_id\",\n        \"hour_based\",\n        \"is_short_term\",\n        \"leaveRules\",\n        \"OperationalCountry\",\n        \"defaultEntitlementValidityDays\"\n      ],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/definitions/numericString\" },\n        \"name\": { \"type\": \"string\", \"minLength\": 1 },\n        \"short_name\": { \"type\": [\"string\", \"null\"] },\n        \"exclude_in_reports_if_no_entitlement\": { \"type\": \"boolean\" },\n        \"include_in_bradford_factor_report\": { \"type\": \"boolean\" },\n        \"employee_nominee_enabled\": { \"type\": \"boolean\" },\n        \"deletable\": { \"type\": \"boolean\" },\n        \"leave_rule_modifiable\": { \"type\": \"boolean\" },\n        \"deleted\": { \"type\": \"string\", \"enum\": [\"0\", \"1\"] },\n        \"operational_country_id\": { \"$ref\": \"#/definitions/numericString\" },\n        \"hour_based\": { \"type\": \"boolean\" },\n        \"is_short_term\": { \"type\": \"boolean\" },\n        \"leaveRules\": { \"$ref\": \"#/definitions/leaveRules\" },\n        \"OperationalCountry\": { \"$ref\": \"#/definitions/operationalCountry\" },\n        \"defaultEntitlementValidityDays\": {\n          \"oneOf\": [\n            { \"$ref\": \"#/definitions/numericString\" },\n            { \"type\": \"null\" }\n          ]\n        }\n      }\n    },\n    \"leaveRules\": {\n      \"type\": \"object\",\n      \"required\": [\n        \"adminAssigns\",\n        \"supervisorAssigns\",\n        \"essApplies\",\n        \"adminAdjust\",\n        \"isAccrue\",\n        \"isCarryForward\",\n        \"showProjectedBalance\",\n        \"attachment\",\n        \"attachmentMandatory\",\n        \"holidaysAsWorkingDay\",\n        \"weekendsAsWorkingDay\",\n        \"showWarningUponInsufficientBalance\"\n      ],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"adminAssigns\": { \"type\": \"boolean\" },\n        \"supervisorAssigns\": { \"type\": \"boolean\" },\n        \"essApplies\": { \"type\": \"boolean\" },\n        \"adminAdjust\": { \"type\": \"boolean\" },\n        \"isAccrue\": { \"type\": \"boolean\" },\n        \"isCarryForward\": { \"type\": \"boolean\" },\n        \"showProjectedBalance\": { \"type\": \"boolean\" },\n        \"attachment\": { \"type\": \"boolean\" },\n        \"attachmentMandatory\": { \"type\": \"boolean\" },\n        \"holidaysAsWorkingDay\": { \"type\": \"boolean\" },\n        \"weekendsAsWorkingDay\": { \"type\": \"boolean\" },\n        \"showWarningUponInsufficientBalance\": { \"type\": \"boolean\" }\n      }\n    },\n    \"operationalCountry\": {\n      \"type\": \"object\",\n      \"required\": [\"id\", \"country_code\", \"Country\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/definitions/numericString\" },\n        \"country_code\": { \"type\": \"string\", \"pattern\": \"^[A-Z]{2}$\" },\n        \"Country\": { \"$ref\": \"#/definitions/country\" }\n      }\n    },\n    \"country\": {\n      \"type\": \"object\",\n      \"required\": [\"cou_code\", \"name\", \"cou_name\", \"iso3\", \"numcode\", \"Location\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"cou_code\": { \"type\": \"string\", \"pattern\": \"^[A-Z]{2}$\" },\n        \"name\": { \"type\": \"string\", \"minLength\": 1 },\n        \"cou_name\": { \"type\": \"string\", \"minLength\": 1 },\n        \"iso3\": { \"type\": \"string\", \"pattern\": \"^[A-Z]{3}$\" },\n        \"numcode\": { \"$ref\": \"#/definitions/numericString\" },\n        \"Location\": {\n          \"type\": \"array\",\n          \"items\": { \"$ref\": \"#/definitions/location\" }\n        }\n      }\n    },\n    \"location\": {\n      \"type\": \"object\",\n      \"required\": [\n        \"id\",\n        \"name\",\n        \"countryCode\",\n        \"time_zone\",\n        \"province\",\n        \"city\",\n        \"address\",\n        \"zipCode\",\n        \"phone\",\n        \"fax\",\n        \"notes\",\n        \"eeo_applicable\"\n      ],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/definitions/numericString\" },\n        \"name\": { \"type\": \"string\", \"minLength\": 1 },\n        \"countryCode\": { \"type\": \"string\", \"pattern\": \"^[A-Z]{2}$\" },\n        \"time_zone\": { \"type\": \"string\", \"minLength\": 1 },\n        \"province\": { \"type\": \"string\" },\n        \"city\": { \"type\": \"string\" },\n        \"address\": { \"type\": \"string\" },\n        \"zipCode\": { \"type\": \"string\" },\n        \"phone\": { \"type\": \"string\" },\n        \"fax\": { \"type\": \"string\" },\n        \"notes\": { \"type\": \"string\" },\n        \"eeo_applicable\": { \"enum\": [\"0\", \"1\", null] }\n      }\n    }\n  }\n}"
     }
   ]
 }
