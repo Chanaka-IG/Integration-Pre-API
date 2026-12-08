@@ -44847,12 +44847,18 @@
                     {
                       "listen": "prerequest",
                       "script": {
+                        "type": "text/javascript",
                         "exec": [
                           "// All checks run first: an error thrown after pm.sendRequest is queued is swallowed and the",
                           "// request is still sent, so the token request is the last step of this script.",
                           "",
                           "// clear values left over from earlier iterations or runs",
                           "pm.environment.unset(\"leaveTypeId\");",
+                          "",
+                          "// first iteration: start this run's list of created leave-type ids (deleted by Delete-added-leave-types)",
+                          "if (pm.info.iteration === 0) {",
+                          "    pm.collectionVariables.set(\"leaveTypeList\", \"[]\");",
+                          "}",
                           "",
                           "// Leave types need an API user with leave_types create permission: this request uses its own",
                           "// OAuth client (password grant) instead of the collection token. Client id/secret come from the",
@@ -44950,16 +44956,24 @@
                           "    });",
                           "}",
                           ""
-                        ],
-                        "type": "text/javascript"
+                        ]
                       }
                     },
                     {
                       "listen": "test",
                       "script": {
+                        "type": "text/javascript",
                         "exec": [
                           "const locationData = pm.variables.get(\"locationData\");",
                           "const expectedCountryCode = pm.variables.get(\"expectedCountryCode\");",
+                          "",
+                          "// ids of the leave types created in this run, kept as a JSON string for Delete-added-leave-types",
+                          "let leaveTypeList = [];",
+                          "try {",
+                          "    leaveTypeList = JSON.parse(pm.collectionVariables.get(\"leaveTypeList\") || \"[]\");",
+                          "} catch (e) {",
+                          "    leaveTypeList = [];",
+                          "}",
                           "",
                           "const rawCell = key => {",
                           "    const v = pm.iterationData.get(key);",
@@ -45040,15 +45054,18 @@
                           "    // side effect: id of the created leave type, for read-back / teardown",
                           "    if (responseData.id) {",
                           "        pm.environment.set(\"leaveTypeId\", responseData.id);",
+                          "        leaveTypeList.push(String(responseData.id));",
+                          "        pm.collectionVariables.set(\"leaveTypeList\", JSON.stringify(leaveTypeList));",
                           "    }",
+                          "",
                           "}",
                           ""
-                        ],
-                        "type": "text/javascript"
+                        ]
                       }
                     }
                   ],
                   "protocolProfileBehavior": {
+                    "disableCookies": true,
                     "disabledSystemHeaders": {
                       "content-type": true
                     }
@@ -45096,6 +45113,7 @@
                     {
                       "listen": "test",
                       "script": {
+                        "type": "text/javascript",
                         "exec": [
                           "const rawCell = key => {",
                           "    const v = pm.iterationData.get(key);",
@@ -45164,27 +45182,140 @@
                           "",
                           "",
                           ""
-                        ],
-                        "type": "text/javascript"
+                        ]
                       }
                     },
                     {
                       "listen": "prerequest",
                       "script": {
+                        "type": "text/javascript",
                         "exec": [
                           "const leaveTypeID = pm.environment.get(\"leaveTypeId\");",
                           "",
                           "if (!leaveTypeID){",
                           "    throw new Error(\"Leave type has not been set\");",
                           "}"
-                        ],
-                        "type": "text/javascript"
+                        ]
                       }
                     }
                   ],
+                  "protocolProfileBehavior": {
+                    "disableCookies": false
+                  },
                   "request": {
                     "method": "GET",
                     "header": [],
+                    "url": {
+                      "raw": "{{baseURL}}/api/leaveTypes",
+                      "host": [
+                        "{{baseURL}}"
+                      ],
+                      "path": [
+                        "api",
+                        "leaveTypes"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "Delete-added-leave-types",
+                  "event": [
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "// Teardown: soft-delete every leave type this run created, once, on the last iteration.",
+                          "// Uses the leave-type token (the env user has no leave_types permission) and \"Disable cookie jar\"",
+                          "// (protocolProfileBehavior.disableCookies): a session cookie sent with this token gives 401 token_user_not_matched.",
+                          "if (pm.info.iteration !== pm.info.iterationCount - 1) {",
+                          "    pm.execution.skipRequest();",
+                          "    return;",
+                          "}",
+                          "",
+                          "// leaveTypeList is a JSON string of ids, filled by add-leave-type",
+                          "let leaveList = [];",
+                          "try {",
+                          "    leaveList = JSON.parse(pm.collectionVariables.get(\"leaveTypeList\") || \"[]\");",
+                          "} catch (e) {",
+                          "    leaveList = [];",
+                          "}",
+                          "console.log(\"Leave types to delete:\", leaveList);",
+                          "",
+                          "// nothing was created: an empty list gets 400 \"Select Records to Delete\"",
+                          "if (!Array.isArray(leaveList) || leaveList.length === 0) {",
+                          "    pm.execution.skipRequest();",
+                          "    return;",
+                          "}",
+                          "",
+                          "pm.variables.set(\"req\", JSON.stringify(leaveList.map(String)));",
+                          ""
+                        ]
+                      }
+                    },
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "const leaveList = JSON.parse(pm.collectionVariables.get(\"leaveTypeList\") || \"[]\").map(String);",
+                          "",
+                          "// error bodies can be plain text, so parse safely",
+                          "let response = {};",
+                          "try {",
+                          "    response = pm.response.json() || {};",
+                          "} catch (e) {",
+                          "    response = {};",
+                          "}",
+                          "",
+                          "pm.test(\"Status code is 200\", function () {",
+                          "    pm.response.to.have.status(200);",
+                          "});",
+                          "",
+                          "// the API returns the ids it deleted; an id that was already deleted is left out",
+                          "pm.test(\"Every leave type created in this run is deleted\", function () {",
+                          "    pm.expect(response.success, \"success\").to.eql(true);",
+                          "    pm.expect((response.data || []).map(String).sort(), \"deleted ids\").to.eql([...leaveList].sort());",
+                          "});",
+                          "",
+                          "// side effect: the list is emptied once its leave types are deleted",
+                          "if (pm.response.code === 200) {",
+                          "    pm.collectionVariables.set(\"leaveTypeList\", \"[]\");",
+                          "}",
+                          ""
+                        ]
+                      }
+                    }
+                  ],
+                  "protocolProfileBehavior": {
+                    "disableCookies": true,
+                    "disableUrlEncoding": false
+                  },
+                  "request": {
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{leaveTypeAccessToken}}"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{{req}}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
                     "url": {
                       "raw": "{{baseURL}}/api/leaveTypes",
                       "host": [
@@ -80889,7 +81020,1679 @@
             },
             {
               "name": "Leave Types",
-              "item": []
+              "item": [
+                {
+                  "name": "add-leave-type-with-duplicate-name",
+                  "item": [
+                    {
+                      "name": "LEAVE-001 get leave types before the duplicate check",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "// clear values left over from earlier iterations or runs",
+                              "[\"leave_type_dup_id\", \"leave_type_dup_name\", \"leave_type_dup_deleted\", \"leave_type_dup_seeded_name\",",
+                              "    \"leave_type_dup_sent_name\", \"leave_type_dup_created_id\"].forEach(k => pm.environment.unset(k));",
+                              "",
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "// All checks run first: an error thrown after pm.sendRequest is queued is swallowed and the",
+                              "// request is still sent, so the token request is the last step of this script.",
+                              "// seeded rows: \"seeded\" = oldest active type no test created; \"seeded:<name>\" = that type",
+                              "const modes = [\"ownActive\", \"ownActivePadded\", \"ownActiveTrailingSpace\", \"ownDeleted\", \"seeded\"];",
+                              "const mode = cell(\"lt_duplicateMode\").split(\":\")[0];",
+                              "if (!modes.includes(mode)) {",
+                              "    throw new Error(`Test data error: lt_duplicateMode must be one of ${modes.join(\", \")}, got \"${mode}\" - run with Test-data/Leave/Leave-Types/add-leave-type-with-duplicate-name.csv`);",
+                              "}",
+                              "if ((mode === \"seeded\") !== (cell(\"lt_firstCountryId\") === \"\")) {",
+                              "    throw new Error(\"Test data error: lt_firstCountryId must be blank for seeded rows and set for the other rows\");",
+                              "}",
+                              "[\"lt_firstCountryId\", \"lt_secondCountryId\"].filter(k => cell(k) !== \"\").forEach(k => {",
+                              "    try {",
+                              "        JSON.parse(cell(k));",
+                              "    } catch (e) {",
+                              "        throw new Error(`Test data error: ${k} must hold a JSON literal, got: ${cell(k)}`);",
+                              "    }",
+                              "});",
+                              "if (cell(\"lt_secondCountryId\") === \"\" || !/^[0-9]{3}$/.test(cell(\"expectedStatus\"))) {",
+                              "    throw new Error(\"Test data error: lt_secondCountryId and expectedStatus are required\");",
+                              "}",
+                              "",
+                              "const ltClientId = pm.environment.get(\"leaveTypeClientID\");",
+                              "const ltClientSecret = pm.environment.get(\"leaveTypeClientSecret\");",
+                              "if (!ltClientId || !ltClientSecret) {",
+                              "    throw new Error(\"Precondition failed: set leaveTypeClientID and leaveTypeClientSecret in the QA environment\");",
+                              "}",
+                              "",
+                              "// Leave types need the leave-type OAuth client (password grant); the env client_credentials user has",
+                              "// no leave_types permission. Session cookies are not sent: this request has \"Disable cookie jar\" on",
+                              "// (protocolProfileBehavior.disableCookies). A session cookie sent with this token gives 401 token_user_not_matched.",
+                              "// token refreshed 60s before expiry",
+                              "const ltTokenExpiry = Number(pm.environment.get(\"leaveTypeTokenExpiresAt\") || 0);",
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\") || Date.now() > ltTokenExpiry - 60000) {",
+                              "    pm.sendRequest({",
+                              "        url: `${pm.environment.get(\"baseURL\")}/oauth/issueToken`,",
+                              "        method: \"POST\",",
+                              "        header: { \"Content-Type\": \"application/json\" },",
+                              "        body: {",
+                              "            mode: \"raw\",",
+                              "            raw: JSON.stringify({",
+                              "                client_id: ltClientId,",
+                              "                client_secret: ltClientSecret,",
+                              "                grant_type: \"password\",",
+                              "                username: pm.environment.get(\"userName\"),",
+                              "                password: pm.environment.get(\"password\")",
+                              "            })",
+                              "        }",
+                              "    }, (err, res) => {",
+                              "        if (err || res.code !== 200) {",
+                              "            // no usable token: the request goes out without one and fails with 401",
+                              "            pm.environment.unset(\"leaveTypeAccessToken\");",
+                              "            pm.environment.unset(\"leaveTypeTokenExpiresAt\");",
+                              "            console.error(\"Leave type token request failed\", err || res.code);",
+                              "            return;",
+                              "        }",
+                              "        const tokenBody = res.json();",
+                              "        // side effect: Bearer token of every request in this folder ({{leaveTypeAccessToken}})",
+                              "        pm.environment.set(\"leaveTypeAccessToken\", tokenBody.access_token);",
+                              "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "",
+                              "pm.test(\"Leave types are listed before the duplicate check\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(response.data, \"data\").to.be.an(\"array\");",
+                              "});",
+                              "",
+                              "// seeded rows: the named leave type (\"seeded:<name>\") or the oldest active one no test created (\"seeded\")",
+                              "const [mode, ...rest] = cell(\"lt_duplicateMode\").split(\":\");",
+                              "if (mode === \"seeded\") {",
+                              "    const wanted = rest.join(\":\").trim();",
+                              "    const seeded = (response.data || [])",
+                              "        .filter(t => norm(t.deleted) === \"0\" && !norm(t.name).startsWith(\"LEAVE-LT-\"))",
+                              "        .filter(t => wanted === \"\" || norm(t.name).trim().toLowerCase() === wanted.toLowerCase())",
+                              "        .sort((a, b) => Number(a.id) - Number(b.id))[0];",
+                              "    pm.test(`An active leave type not created by the tests exists${wanted ? ` with the name \"${wanted}\"` : \"\"}`, function () {",
+                              "        pm.expect(seeded, \"seeded leave type\").to.exist;",
+                              "    });",
+                              "    if (seeded) {",
+                              "        // side effect: consumed by LEAVE-004 and LEAVE-005",
+                              "        pm.environment.set(\"leave_type_dup_seeded_name\", norm(seeded.name));",
+                              "    }",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "GET",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "LEAVE-002 add leave type for the duplicate check",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "// seeded rows duplicate an existing QA leave type: nothing to create",
+                              "if (cell(\"lt_duplicateMode\").split(\":\")[0] === \"seeded\") {",
+                              "    pm.execution.skipRequest();",
+                              "    return;",
+                              "}",
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\")) {",
+                              "    throw new Error(\"Precondition failed: no leave type token - run the folder from LEAVE-001\");",
+                              "}",
+                              "",
+                              "// run-specific name: deleted leave types keep their rows on QA; max length is 50",
+                              "const name = `LEAVE-LT-${Date.now().toString().slice(-6)} DUP`;",
+                              "",
+                              "// side effect: consumed by LEAVE-003 to LEAVE-006",
+                              "pm.environment.set(\"leave_type_dup_name\", name);",
+                              "pm.variables.set(\"requestBody\", JSON.stringify({",
+                              "    name,",
+                              "    operational_country_id: JSON.parse(cell(\"lt_firstCountryId\"))",
+                              "}));"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "const responseData = response.data || {};",
+                              "",
+                              "pm.test(\"Leave type for the duplicate check is added\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(response.success, \"success\").to.eql(true);",
+                              "});",
+                              "",
+                              "pm.test(\"Leave type name matches what was sent\", function () {",
+                              "    pm.expect(norm(responseData.name), \"name\").to.eql(norm(pm.environment.get(\"leave_type_dup_name\")));",
+                              "});",
+                              "",
+                              "// side effect: consumed by LEAVE-003 to LEAVE-006",
+                              "if (norm(responseData.id) !== \"\") {",
+                              "    pm.environment.set(\"leave_type_dup_id\", norm(responseData.id));",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disabledSystemHeaders": {
+                          "content-type": true
+                        },
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "LEAVE-003 delete leave type created by LEAVE-002 before its name is reused",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "// only the soft-deleted-name rows delete the leave type before its name is reused",
+                              "if (cell(\"lt_duplicateMode\") !== \"ownDeleted\") {",
+                              "    pm.execution.skipRequest();",
+                              "    return;",
+                              "}",
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\")) {",
+                              "    throw new Error(\"Precondition failed: no leave type token - run the folder from LEAVE-001\");",
+                              "}",
+                              "if (!pm.environment.get(\"leave_type_dup_id\")) {",
+                              "    throw new Error(\"Precondition failed: leave type not created by LEAVE-002\");",
+                              "}",
+                              "pm.variables.set(\"requestBody\", JSON.stringify([norm(pm.environment.get(\"leave_type_dup_id\"))]));"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "const dupId = norm(pm.environment.get(\"leave_type_dup_id\"));",
+                              "",
+                              "pm.test(\"Leave type created by LEAVE-002 is deleted\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(response.success, \"success\").to.eql(true);",
+                              "    pm.expect((response.data || []).map(norm), \"deleted ids\").to.eql([dupId]);",
+                              "});",
+                              "",
+                              "// side effect: LEAVE-006 does not delete it again",
+                              "if (pm.response.code === 200) {",
+                              "    pm.environment.set(\"leave_type_dup_deleted\", \"1\");",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disabledSystemHeaders": {
+                          "content-type": true
+                        },
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "DELETE",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "LEAVE-004 add leave type with the name of an existing leave type",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\")) {",
+                              "    throw new Error(\"Precondition failed: no leave type token - run the folder from LEAVE-001\");",
+                              "}",
+                              "",
+                              "// the name of an existing leave type, as written or padded, as the CSV row says",
+                              "const mode = cell(\"lt_duplicateMode\").split(\":\")[0];",
+                              "const ownName = norm(pm.environment.get(\"leave_type_dup_name\"));",
+                              "const seededName = norm(pm.environment.get(\"leave_type_dup_seeded_name\"));",
+                              "if (mode === \"seeded\" ? seededName === \"\" : ownName === \"\") {",
+                              "    throw new Error(`Precondition failed: no name to duplicate (${mode === \"seeded\" ? \"LEAVE-001 found no seeded leave type\" : \"leave type not created by LEAVE-002\"})`);",
+                              "}",
+                              "const names = {",
+                              "    ownActive: ownName,",
+                              "    ownDeleted: ownName,",
+                              "    ownActivePadded: ` ${ownName} `,",
+                              "    ownActiveTrailingSpace: `${ownName} `,",
+                              "    seeded: seededName",
+                              "};",
+                              "",
+                              "// side effect: consumed by LEAVE-004 tests and LEAVE-005",
+                              "pm.environment.set(\"leave_type_dup_sent_name\", names[mode]);",
+                              "pm.variables.set(\"requestBody\", JSON.stringify({",
+                              "    name: names[mode],",
+                              "    operational_country_id: JSON.parse(cell(\"lt_secondCountryId\"))",
+                              "}));"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "const responseData = response.data || {};",
+                              "const scenario = cell(\"scenario\");",
+                              "const expectedStatus = Number(cell(\"expectedStatus\"));",
+                              "const createdId = norm(responseData.id);",
+                              "// known-defect rows assert the expected behaviour and stay red until the defect is fixed",
+                              "const knownDefect = cell(\"lt_knownDefect\").split(\" \")[0];",
+                              "const suffix = knownDefect ? ` [known defect ${knownDefect}]` : \"\";",
+                              "",
+                              "pm.test(`Status code is ${expectedStatus} (${scenario})${suffix}`, function () {",
+                              "    pm.response.to.have.status(expectedStatus);",
+                              "});",
+                              "",
+                              "if (expectedStatus === 200) {",
+                              "    pm.test(`Leave type is created with the name of the deleted leave type (${scenario})`, function () {",
+                              "        pm.expect(response.success, \"success\").to.eql(true);",
+                              "        pm.expect(norm(responseData.name), \"name\").to.eql(norm(pm.environment.get(\"leave_type_dup_sent_name\")).trim());",
+                              "        pm.expect(norm(responseData.deleted), \"deleted\").to.eql(\"0\");",
+                              "        pm.expect(createdId, \"id\").to.match(/^[0-9]+$/);",
+                              "        pm.expect(createdId, \"id of the deleted leave type\").to.not.eql(norm(pm.environment.get(\"leave_type_dup_id\")));",
+                              "    });",
+                              "",
+                              "    pm.test(\"Response matches the add leave type schema\", function () {",
+                              "        const raw = pm.collectionVariables.get(\"addLeaveTypeSchema\");",
+                              "        pm.expect(raw, \"addLeaveTypeSchema fixture is missing\").to.be.a(\"string\").and.not.empty;",
+                              "        pm.response.to.have.jsonSchema(JSON.parse(raw));",
+                              "    });",
+                              "} else {",
+                              "    pm.test(`Error says an active leave type has the name (${scenario})${suffix}`, function () {",
+                              "        pm.expect(norm(response.title), \"title\").to.eql(cell(\"expectedTitle\"));",
+                              "        pm.expect(norm(response.details), \"details\").to.eql(cell(\"expectedDetails\"));",
+                              "    });",
+                              "",
+                              "    pm.test(`No leave type is created (${scenario})${suffix}`, function () {",
+                              "        pm.expect(createdId, \"id of a duplicate leave type\").to.eql(\"\");",
+                              "    });",
+                              "}",
+                              "",
+                              "// side effect: a created leave type (expected or not) is deleted by LEAVE-006",
+                              "if (createdId !== \"\") {",
+                              "    pm.environment.set(\"leave_type_dup_created_id\", createdId);",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disabledSystemHeaders": {
+                          "content-type": true
+                        },
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "LEAVE-005 get leave types after the duplicate check",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\")) {",
+                              "    throw new Error(\"Precondition failed: no leave type token - run the folder from LEAVE-001\");",
+                              "}",
+                              "if (!pm.environment.get(\"leave_type_dup_sent_name\")) {",
+                              "    throw new Error(\"Precondition failed: no duplicate name sent by LEAVE-004\");",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "const scenario = cell(\"scenario\");",
+                              "const createdId = norm(pm.environment.get(\"leave_type_dup_created_id\"));",
+                              "// known-defect rows assert the expected behaviour and stay red until the defect is fixed",
+                              "const knownDefect = cell(\"lt_knownDefect\").split(\" \")[0];",
+                              "const suffix = knownDefect ? ` [known defect ${knownDefect}]` : \"\";",
+                              "",
+                              "pm.test(\"Leave types are listed after the duplicate check\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(response.data, \"data\").to.be.an(\"array\");",
+                              "});",
+                              "",
+                              "// uniqueness ignores case: compare trimmed, lower-case names of the active leave types",
+                              "const target = norm(pm.environment.get(\"leave_type_dup_sent_name\")).trim().toLowerCase();",
+                              "const sameName = (response.data || [])",
+                              "    .filter(t => norm(t.deleted) === \"0\" && norm(t.name).trim().toLowerCase() === target);",
+                              "",
+                              "pm.test(`Only one active leave type has the name (${scenario})${suffix}`, function () {",
+                              "    pm.expect(sameName.map(t => norm(t.id)), \"ids of active leave types with the name\").to.have.lengthOf(1);",
+                              "});",
+                              "",
+                              "if (Number(cell(\"expectedStatus\")) === 200) {",
+                              "    pm.test(\"The active leave type with the name is the one created by LEAVE-004\", function () {",
+                              "        pm.expect(sameName.map(t => norm(t.id)), \"ids\").to.eql([createdId]);",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "GET",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "LEAVE-006 delete leave types created by the duplicate check",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "// leave types this iteration created and did not delete yet",
+                              "const ids = [];",
+                              "if (pm.environment.get(\"leave_type_dup_id\") && pm.environment.get(\"leave_type_dup_deleted\") !== \"1\") {",
+                              "    ids.push(norm(pm.environment.get(\"leave_type_dup_id\")));",
+                              "}",
+                              "if (pm.environment.get(\"leave_type_dup_created_id\")) {",
+                              "    ids.push(norm(pm.environment.get(\"leave_type_dup_created_id\")));",
+                              "}",
+                              "if (ids.length === 0) {",
+                              "    pm.execution.skipRequest();",
+                              "    return;",
+                              "}",
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\")) {",
+                              "    throw new Error(\"Precondition failed: no leave type token - run the folder from LEAVE-001\");",
+                              "}",
+                              "pm.variables.set(\"deleteIds\", JSON.stringify(ids));",
+                              "pm.variables.set(\"requestBody\", JSON.stringify(ids));"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "const ids = JSON.parse(pm.variables.get(\"deleteIds\") || \"[]\");",
+                              "",
+                              "pm.test(\"Leave types created by the duplicate check are deleted\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(response.success, \"success\").to.eql(true);",
+                              "    pm.expect((response.data || []).map(norm).sort(), \"deleted ids\").to.eql(ids.slice().sort());",
+                              "});",
+                              "",
+                              "// clear hand-offs so a later folder or iteration cannot reuse them",
+                              "if (pm.response.code === 200) {",
+                              "    [\"leave_type_dup_id\", \"leave_type_dup_name\", \"leave_type_dup_deleted\", \"leave_type_dup_seeded_name\",",
+                              "        \"leave_type_dup_sent_name\", \"leave_type_dup_created_id\"].forEach(k => pm.environment.unset(k));",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disabledSystemHeaders": {
+                          "content-type": true
+                        },
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "DELETE",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    }
+                  ]
+                },
+                {
+                  "name": "add-leave-type-with-invalid-data",
+                  "item": [
+                    {
+                      "name": "LEAVE-007 add leave type with invalid data",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "// clear values left over from earlier iterations or runs",
+                              "const NAME_VAR = \"leave_type_invalid_name\";",
+                              "pm.environment.unset(NAME_VAR);",
+                              "pm.environment.unset(\"leave_type_invalid_created_id\");",
+                              "",
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "if (!/^[0-9]{3}$/.test(cell(\"expectedStatus\"))) {",
+                              "    throw new Error(\"Test data error: expectedStatus is missing - run with the folder's CSV in Test-data/Leave/Leave-Types/\");",
+                              "}",
+                              "",
+                              "// lt_body is sent as written ({UNIQUE} = run-specific name); blank = no body",
+                              "const name = `LEAVE-LT-${Date.now().toString().slice(-6)} NEG`;",
+                              "const rawBody = cell(\"lt_body\");",
+                              "const checkName = cell(\"lt_checkNothingCreatedName\");",
+                              "// side effect: consumed by the \"get leave types after\" request",
+                              "if (checkName !== \"\") {",
+                              "    pm.environment.set(NAME_VAR, checkName.split(\"{UNIQUE}\").join(name));",
+                              "}",
+                              "pm.variables.set(\"requestBody\", rawBody.split(\"{UNIQUE}\").join(name));",
+                              "",
+                              "const ltClientId = pm.environment.get(\"leaveTypeClientID\");",
+                              "const ltClientSecret = pm.environment.get(\"leaveTypeClientSecret\");",
+                              "if (!ltClientId || !ltClientSecret) {",
+                              "    throw new Error(\"Precondition failed: set leaveTypeClientID and leaveTypeClientSecret in the QA environment\");",
+                              "}",
+                              "",
+                              "// Leave types need the leave-type OAuth client (password grant); the env client_credentials user has",
+                              "// no leave_types permission. Session cookies are not sent: this request has \"Disable cookie jar\" on",
+                              "// (protocolProfileBehavior.disableCookies). A session cookie sent with this token gives 401 token_user_not_matched.",
+                              "// The token request is the last step: an error thrown after pm.sendRequest is queued is swallowed.",
+                              "const ltTokenExpiry = Number(pm.environment.get(\"leaveTypeTokenExpiresAt\") || 0);",
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\") || Date.now() > ltTokenExpiry - 60000) {",
+                              "    pm.sendRequest({",
+                              "        url: `${pm.environment.get(\"baseURL\")}/oauth/issueToken`,",
+                              "        method: \"POST\",",
+                              "        header: { \"Content-Type\": \"application/json\" },",
+                              "        body: {",
+                              "            mode: \"raw\",",
+                              "            raw: JSON.stringify({",
+                              "                client_id: ltClientId,",
+                              "                client_secret: ltClientSecret,",
+                              "                grant_type: \"password\",",
+                              "                username: pm.environment.get(\"userName\"),",
+                              "                password: pm.environment.get(\"password\")",
+                              "            })",
+                              "        }",
+                              "    }, (err, res) => {",
+                              "        if (err || res.code !== 200) {",
+                              "            // no usable token: the request goes out without one and fails with 401",
+                              "            pm.environment.unset(\"leaveTypeAccessToken\");",
+                              "            pm.environment.unset(\"leaveTypeTokenExpiresAt\");",
+                              "            console.error(\"Leave type token request failed\", err || res.code);",
+                              "            return;",
+                              "        }",
+                              "        const tokenBody = res.json();",
+                              "        // side effect: Bearer token of the leave-type requests ({{leaveTypeAccessToken}})",
+                              "        pm.environment.set(\"leaveTypeAccessToken\", tokenBody.access_token);",
+                              "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "const scenario = cell(\"scenario\");",
+                              "const expectedStatus = Number(cell(\"expectedStatus\"));",
+                              "// known-defect rows assert the expected behaviour and stay red until the defect is fixed",
+                              "const knownDefect = cell(\"lt_knownDefect\").split(\" \")[0];",
+                              "const suffix = knownDefect && knownDefect !== \"D8\" ? ` [known defect ${knownDefect}]` : \"\";",
+                              "",
+                              "pm.test(`Status code is ${expectedStatus} (${scenario})${suffix}`, function () {",
+                              "    pm.response.to.have.status(expectedStatus);",
+                              "});",
+                              "",
+                              "if (cell(\"expectedBody\") !== \"\") {",
+                              "    // D8: malformed or missing JSON gets a plain-text error body, not the JSON error shape",
+                              "    pm.test(`Plain-text error body (${scenario})`, function () {",
+                              "        pm.expect(pm.response.text(), \"body\").to.eql(cell(\"expectedBody\"));",
+                              "    });",
+                              "} else if (cell(\"expectedDetails\") !== \"\") {",
+                              "    pm.test(`Error names the invalid field (${scenario})${suffix}`, function () {",
+                              "        pm.expect(String(response.title || \"\"), \"title\").to.eql(cell(\"expectedTitle\"));",
+                              "        pm.expect(String(response.details || \"\"), \"details\").to.eql(cell(\"expectedDetails\"));",
+                              "    });",
+                              "}",
+                              "",
+                              "pm.test(`No leave type is created (${scenario})`, function () {",
+                              "    pm.expect(String((response.data || {}).id || \"\"), \"id of a created leave type\").to.eql(\"\");",
+                              "});",
+                              "",
+                              "// side effect: a leave type created by mistake is deleted by the last request of the folder",
+                              "const createdId = String((response.data || {}).id || \"\");",
+                              "if (createdId !== \"\") {",
+                              "    pm.environment.set(\"leave_type_invalid_created_id\", createdId);",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disabledSystemHeaders": {
+                          "content-type": true
+                        },
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "LEAVE-008 get leave types after the rejected LEAVE-007 add",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "// rows without lt_checkNothingCreatedName send no name to look up",
+                              "if (!pm.environment.get(\"leave_type_invalid_name\")) {",
+                              "    pm.execution.skipRequest();",
+                              "    return;",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "const scenario = cell(\"scenario\");",
+                              "const name = String(pm.environment.get(\"leave_type_invalid_name\") || \"\").trim().toLowerCase();",
+                              "",
+                              "pm.test(\"Leave types are listed after the rejected add\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(response.data, \"data\").to.be.an(\"array\");",
+                              "});",
+                              "",
+                              "pm.test(`No leave type has the name sent by LEAVE-007 (${scenario})`, function () {",
+                              "    const found = (response.data || []).filter(t => String(t.name || \"\").trim().toLowerCase() === name);",
+                              "    pm.expect(found.map(t => String(t.id)), \"ids of leave types with the name\").to.eql([]);",
+                              "});"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "LEAVE-009 delete leave type created by a rejected LEAVE-007 add",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "// runs only when LEAVE-007 created a leave type it should have rejected",
+                              "if (!pm.environment.get(\"leave_type_invalid_created_id\")) {",
+                              "    pm.execution.skipRequest();",
+                              "    return;",
+                              "}",
+                              "pm.variables.set(\"requestBody\", JSON.stringify([String(pm.environment.get(\"leave_type_invalid_created_id\"))]));",
+                              "",
+                              "const ltClientId = pm.environment.get(\"leaveTypeClientID\");",
+                              "const ltClientSecret = pm.environment.get(\"leaveTypeClientSecret\");",
+                              "if (!ltClientId || !ltClientSecret) {",
+                              "    throw new Error(\"Precondition failed: set leaveTypeClientID and leaveTypeClientSecret in the QA environment\");",
+                              "}",
+                              "",
+                              "// Leave types need the leave-type OAuth client (password grant); the env client_credentials user has",
+                              "// no leave_types permission. Session cookies are not sent: this request has \"Disable cookie jar\" on",
+                              "// (protocolProfileBehavior.disableCookies). A session cookie sent with this token gives 401 token_user_not_matched.",
+                              "// The token request is the last step: an error thrown after pm.sendRequest is queued is swallowed.",
+                              "const ltTokenExpiry = Number(pm.environment.get(\"leaveTypeTokenExpiresAt\") || 0);",
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\") || Date.now() > ltTokenExpiry - 60000) {",
+                              "    pm.sendRequest({",
+                              "        url: `${pm.environment.get(\"baseURL\")}/oauth/issueToken`,",
+                              "        method: \"POST\",",
+                              "        header: { \"Content-Type\": \"application/json\" },",
+                              "        body: {",
+                              "            mode: \"raw\",",
+                              "            raw: JSON.stringify({",
+                              "                client_id: ltClientId,",
+                              "                client_secret: ltClientSecret,",
+                              "                grant_type: \"password\",",
+                              "                username: pm.environment.get(\"userName\"),",
+                              "                password: pm.environment.get(\"password\")",
+                              "            })",
+                              "        }",
+                              "    }, (err, res) => {",
+                              "        if (err || res.code !== 200) {",
+                              "            // no usable token: the request goes out without one and fails with 401",
+                              "            pm.environment.unset(\"leaveTypeAccessToken\");",
+                              "            pm.environment.unset(\"leaveTypeTokenExpiresAt\");",
+                              "            console.error(\"Leave type token request failed\", err || res.code);",
+                              "            return;",
+                              "        }",
+                              "        const tokenBody = res.json();",
+                              "        // side effect: Bearer token of the leave-type requests ({{leaveTypeAccessToken}})",
+                              "        pm.environment.set(\"leaveTypeAccessToken\", tokenBody.access_token);",
+                              "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "",
+                              "pm.test(\"Leave type created by the rejected request is deleted\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect((response.data || []).map(String), \"deleted ids\").to.eql([String(pm.environment.get(\"leave_type_invalid_created_id\"))]);",
+                              "});",
+                              "",
+                              "if (pm.response.code === 200) {",
+                              "    pm.environment.unset(\"leave_type_invalid_created_id\");",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disabledSystemHeaders": {
+                          "content-type": true
+                        },
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "DELETE",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    }
+                  ]
+                },
+                {
+                  "name": "add-leave-type-without-permission",
+                  "item": [
+                    {
+                      "name": "LEAVE-010 add leave type as a user without leave type permission",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "// clear values left over from earlier iterations or runs",
+                              "const NAME_VAR = \"leave_type_noperm_name\";",
+                              "pm.environment.unset(NAME_VAR);",
+                              "pm.environment.unset(\"leave_type_noperm_created_id\");",
+                              "",
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "if (!/^[0-9]{3}$/.test(cell(\"expectedStatus\"))) {",
+                              "    throw new Error(\"Test data error: expectedStatus is missing - run with the folder's CSV in Test-data/Leave/Leave-Types/\");",
+                              "}",
+                              "",
+                              "// lt_body is sent as written ({UNIQUE} = run-specific name); blank = no body",
+                              "const name = `LEAVE-LT-${Date.now().toString().slice(-6)} NEG`;",
+                              "const rawBody = cell(\"lt_body\");",
+                              "const checkName = cell(\"lt_checkNothingCreatedName\");",
+                              "// side effect: consumed by the \"get leave types after\" request",
+                              "if (checkName !== \"\") {",
+                              "    pm.environment.set(NAME_VAR, checkName.split(\"{UNIQUE}\").join(name));",
+                              "}",
+                              "pm.variables.set(\"requestBody\", rawBody.split(\"{UNIQUE}\").join(name));",
+                              "",
+                              "// sent with the collection token: the env (client_credentials) user has no leave_types create permission"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "const scenario = cell(\"scenario\");",
+                              "",
+                              "pm.test(`User without leave type permission is refused (${scenario})`, function () {",
+                              "    pm.response.to.have.status(Number(cell(\"expectedStatus\")));",
+                              "});",
+                              "",
+                              "// D1: the 403 body is plain text, not a JSON error object; the permission check runs before validation",
+                              "pm.test(`Refusal body is the plain-text Unauthorized message, documented D1 (${scenario})`, function () {",
+                              "    pm.expect(pm.response.text(), \"body\").to.eql(cell(\"expectedBody\"));",
+                              "});",
+                              "",
+                              "pm.test(`No leave type is created (${scenario})`, function () {",
+                              "    pm.expect(String((response.data || {}).id || \"\"), \"id of a created leave type\").to.eql(\"\");",
+                              "});",
+                              "",
+                              "// side effect: a leave type created by mistake is deleted by the last request of the folder",
+                              "const createdId = String((response.data || {}).id || \"\");",
+                              "if (createdId !== \"\") {",
+                              "    pm.environment.set(\"leave_type_noperm_created_id\", createdId);",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disabledSystemHeaders": {
+                          "content-type": true
+                        }
+                      },
+                      "request": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "LEAVE-011 get leave types after the rejected LEAVE-010 add",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "// rows without lt_checkNothingCreatedName send no name to look up",
+                              "if (!pm.environment.get(\"leave_type_noperm_name\")) {",
+                              "    pm.execution.skipRequest();",
+                              "    return;",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "const scenario = cell(\"scenario\");",
+                              "const name = String(pm.environment.get(\"leave_type_noperm_name\") || \"\").trim().toLowerCase();",
+                              "",
+                              "pm.test(\"Leave types are listed after the rejected add\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(response.data, \"data\").to.be.an(\"array\");",
+                              "});",
+                              "",
+                              "pm.test(`No leave type has the name sent by LEAVE-010 (${scenario})`, function () {",
+                              "    const found = (response.data || []).filter(t => String(t.name || \"\").trim().toLowerCase() === name);",
+                              "    pm.expect(found.map(t => String(t.id)), \"ids of leave types with the name\").to.eql([]);",
+                              "});"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "LEAVE-012 delete leave type created by a rejected LEAVE-010 add",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "// runs only when LEAVE-010 created a leave type it should have rejected",
+                              "if (!pm.environment.get(\"leave_type_noperm_created_id\")) {",
+                              "    pm.execution.skipRequest();",
+                              "    return;",
+                              "}",
+                              "pm.variables.set(\"requestBody\", JSON.stringify([String(pm.environment.get(\"leave_type_noperm_created_id\"))]));",
+                              "",
+                              "const ltClientId = pm.environment.get(\"leaveTypeClientID\");",
+                              "const ltClientSecret = pm.environment.get(\"leaveTypeClientSecret\");",
+                              "if (!ltClientId || !ltClientSecret) {",
+                              "    throw new Error(\"Precondition failed: set leaveTypeClientID and leaveTypeClientSecret in the QA environment\");",
+                              "}",
+                              "",
+                              "// Leave types need the leave-type OAuth client (password grant); the env client_credentials user has",
+                              "// no leave_types permission. Session cookies are not sent: this request has \"Disable cookie jar\" on",
+                              "// (protocolProfileBehavior.disableCookies). A session cookie sent with this token gives 401 token_user_not_matched.",
+                              "// The token request is the last step: an error thrown after pm.sendRequest is queued is swallowed.",
+                              "const ltTokenExpiry = Number(pm.environment.get(\"leaveTypeTokenExpiresAt\") || 0);",
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\") || Date.now() > ltTokenExpiry - 60000) {",
+                              "    pm.sendRequest({",
+                              "        url: `${pm.environment.get(\"baseURL\")}/oauth/issueToken`,",
+                              "        method: \"POST\",",
+                              "        header: { \"Content-Type\": \"application/json\" },",
+                              "        body: {",
+                              "            mode: \"raw\",",
+                              "            raw: JSON.stringify({",
+                              "                client_id: ltClientId,",
+                              "                client_secret: ltClientSecret,",
+                              "                grant_type: \"password\",",
+                              "                username: pm.environment.get(\"userName\"),",
+                              "                password: pm.environment.get(\"password\")",
+                              "            })",
+                              "        }",
+                              "    }, (err, res) => {",
+                              "        if (err || res.code !== 200) {",
+                              "            // no usable token: the request goes out without one and fails with 401",
+                              "            pm.environment.unset(\"leaveTypeAccessToken\");",
+                              "            pm.environment.unset(\"leaveTypeTokenExpiresAt\");",
+                              "            console.error(\"Leave type token request failed\", err || res.code);",
+                              "            return;",
+                              "        }",
+                              "        const tokenBody = res.json();",
+                              "        // side effect: Bearer token of the leave-type requests ({{leaveTypeAccessToken}})",
+                              "        pm.environment.set(\"leaveTypeAccessToken\", tokenBody.access_token);",
+                              "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "",
+                              "pm.test(\"Leave type created by the rejected request is deleted\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect((response.data || []).map(String), \"deleted ids\").to.eql([String(pm.environment.get(\"leave_type_noperm_created_id\"))]);",
+                              "});",
+                              "",
+                              "if (pm.response.code === 200) {",
+                              "    pm.environment.unset(\"leave_type_noperm_created_id\");",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disabledSystemHeaders": {
+                          "content-type": true
+                        },
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "DELETE",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    }
+                  ]
+                },
+                {
+                  "name": "add-leave-type-without-valid-token",
+                  "item": [
+                    {
+                      "name": "LEAVE-013 add leave type with invalid authorization header",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "// clear values left over from earlier iterations or runs",
+                              "pm.environment.unset(\"leave_type_notoken_name\");",
+                              "pm.environment.unset(\"leave_type_notoken_created_id\");",
+                              "",
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "[\"authorizationHeader\", \"expectedStatus\"].forEach(key => {",
+                              "    if (cell(key) === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "",
+                              "// {NONE} = no Authorization header at all; otherwise the header is sent as written.",
+                              "// No cookies either (\"Disable cookie jar\" on): a client without a valid token has no session.",
+                              "if (cell(\"authorizationHeader\") === \"{NONE}\") {",
+                              "    pm.request.headers.remove(\"Authorization\");",
+                              "}",
+                              "",
+                              "// a valid body, so only the missing or invalid token can make the request fail",
+                              "const name = `LEAVE-LT-${Date.now().toString().slice(-6)} TOK`;",
+                              "// side effect: consumed by LEAVE-014",
+                              "pm.environment.set(\"leave_type_notoken_name\", name);",
+                              "pm.variables.set(\"requestBody\", JSON.stringify({ name, operational_country_id: \"1\" }));"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "const scenario = cell(\"scenario\");",
+                              "",
+                              "pm.test(`Request without a valid token is rejected (${scenario})`, function () {",
+                              "    pm.response.to.have.status(Number(cell(\"expectedStatus\")));",
+                              "});",
+                              "",
+                              "if (cell(\"expectedBody\") !== \"\") {",
+                              "    // D3: no Authorization header gives the body [] instead of an error object",
+                              "    pm.test(`Response body is ${cell(\"expectedBody\")}, documented D3 (${scenario})`, function () {",
+                              "        pm.expect(pm.response.text(), \"body\").to.eql(cell(\"expectedBody\"));",
+                              "    });",
+                              "} else {",
+                              "    pm.test(`Error explains the authorization problem (${scenario})`, function () {",
+                              "        pm.expect(String(response.error || \"\"), \"error\").to.eql(cell(\"expectedError\"));",
+                              "        pm.expect(String(response.error_description || \"\"), \"error_description\").to.eql(cell(\"expectedErrorDescription\"));",
+                              "        pm.expect(response.data, \"data\").to.be.undefined;",
+                              "    });",
+                              "}",
+                              "",
+                              "// side effect: a leave type created by mistake is deleted by the last request of the folder",
+                              "const createdId = String((response.data || {}).id || \"\");",
+                              "if (createdId !== \"\") {",
+                              "    pm.environment.set(\"leave_type_notoken_created_id\", createdId);",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disabledSystemHeaders": {
+                          "content-type": true
+                        },
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "{{authorizationHeader}}"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "LEAVE-014 get leave types after the rejected LEAVE-013 add",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "// rows without lt_checkNothingCreatedName send no name to look up",
+                              "if (!pm.environment.get(\"leave_type_notoken_name\")) {",
+                              "    pm.execution.skipRequest();",
+                              "    return;",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "const scenario = cell(\"scenario\");",
+                              "const name = String(pm.environment.get(\"leave_type_notoken_name\") || \"\").trim().toLowerCase();",
+                              "",
+                              "pm.test(\"Leave types are listed after the rejected add\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(response.data, \"data\").to.be.an(\"array\");",
+                              "});",
+                              "",
+                              "pm.test(`No leave type has the name sent by LEAVE-013 (${scenario})`, function () {",
+                              "    const found = (response.data || []).filter(t => String(t.name || \"\").trim().toLowerCase() === name);",
+                              "    pm.expect(found.map(t => String(t.id)), \"ids of leave types with the name\").to.eql([]);",
+                              "});"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "LEAVE-015 delete leave type created by a rejected LEAVE-013 add",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "",
+                              "// runs only when LEAVE-013 created a leave type it should have rejected",
+                              "if (!pm.environment.get(\"leave_type_notoken_created_id\")) {",
+                              "    pm.execution.skipRequest();",
+                              "    return;",
+                              "}",
+                              "pm.variables.set(\"requestBody\", JSON.stringify([String(pm.environment.get(\"leave_type_notoken_created_id\"))]));",
+                              "",
+                              "const ltClientId = pm.environment.get(\"leaveTypeClientID\");",
+                              "const ltClientSecret = pm.environment.get(\"leaveTypeClientSecret\");",
+                              "if (!ltClientId || !ltClientSecret) {",
+                              "    throw new Error(\"Precondition failed: set leaveTypeClientID and leaveTypeClientSecret in the QA environment\");",
+                              "}",
+                              "",
+                              "// Leave types need the leave-type OAuth client (password grant); the env client_credentials user has",
+                              "// no leave_types permission. Session cookies are not sent: this request has \"Disable cookie jar\" on",
+                              "// (protocolProfileBehavior.disableCookies). A session cookie sent with this token gives 401 token_user_not_matched.",
+                              "// The token request is the last step: an error thrown after pm.sendRequest is queued is swallowed.",
+                              "const ltTokenExpiry = Number(pm.environment.get(\"leaveTypeTokenExpiresAt\") || 0);",
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\") || Date.now() > ltTokenExpiry - 60000) {",
+                              "    pm.sendRequest({",
+                              "        url: `${pm.environment.get(\"baseURL\")}/oauth/issueToken`,",
+                              "        method: \"POST\",",
+                              "        header: { \"Content-Type\": \"application/json\" },",
+                              "        body: {",
+                              "            mode: \"raw\",",
+                              "            raw: JSON.stringify({",
+                              "                client_id: ltClientId,",
+                              "                client_secret: ltClientSecret,",
+                              "                grant_type: \"password\",",
+                              "                username: pm.environment.get(\"userName\"),",
+                              "                password: pm.environment.get(\"password\")",
+                              "            })",
+                              "        }",
+                              "    }, (err, res) => {",
+                              "        if (err || res.code !== 200) {",
+                              "            // no usable token: the request goes out without one and fails with 401",
+                              "            pm.environment.unset(\"leaveTypeAccessToken\");",
+                              "            pm.environment.unset(\"leaveTypeTokenExpiresAt\");",
+                              "            console.error(\"Leave type token request failed\", err || res.code);",
+                              "            return;",
+                              "        }",
+                              "        const tokenBody = res.json();",
+                              "        // side effect: Bearer token of the leave-type requests ({{leaveTypeAccessToken}})",
+                              "        pm.environment.set(\"leaveTypeAccessToken\", tokenBody.access_token);",
+                              "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // not JSON: the status checks below report it",
+                              "}",
+                              "",
+                              "pm.test(\"Leave type created by the rejected request is deleted\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect((response.data || []).map(String), \"deleted ids\").to.eql([String(pm.environment.get(\"leave_type_notoken_created_id\"))]);",
+                              "});",
+                              "",
+                              "if (pm.response.code === 200) {",
+                              "    pm.environment.unset(\"leave_type_notoken_created_id\");",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disabledSystemHeaders": {
+                          "content-type": true
+                        },
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "DELETE",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -81354,11 +83157,15 @@
     },
     {
       "key": "addLeaveTypeSchema",
-      "value": "{ \"$schema\": \"http://json-schema.org/draft-07/schema#\",\n  \"title\": \"Leave Type API Response\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"success\": {\n      \"type\": \"boolean\"\n    },\n    \"data\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"id\": {\n          \"type\": \"string\"\n        },\n        \"name\": {\n          \"type\": \"string\"\n        },\n        \"short_name\": {\n          \"type\": \"string\"\n        },\n        \"exclude_in_reports_if_no_entitlement\": {\n          \"type\": \"boolean\"\n        },\n        \"include_in_bradford_factor_report\": {\n          \"type\": \"boolean\"\n        },\n        \"employee_nominee_enabled\": {\n          \"type\": \"boolean\"\n        },\n        \"deletable\": {\n          \"type\": \"boolean\"\n        },\n        \"leave_rule_modifiable\": {\n          \"type\": \"boolean\"\n        },\n        \"deleted\": {\n          \"type\": \"string\"\n        },\n        \"operational_country_id\": {\n          \"type\": \"string\"\n        },\n        \"hour_based\": {\n          \"type\": \"boolean\"\n        },\n        \"is_short_term\": {\n          \"type\": \"boolean\"\n        },\n        \"leaveRules\": {\n          \"type\": \"string\"\n        },\n        \"OperationalCountry\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"id\": {\n              \"type\": \"string\"\n            },\n            \"country_code\": {\n              \"type\": \"string\"\n            },\n            \"Country\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"cou_code\": {\n                  \"type\": \"string\"\n                },\n                \"name\": {\n                  \"type\": \"string\"\n                },\n                \"cou_name\": {\n                  \"type\": \"string\"\n                },\n                \"iso3\": {\n                  \"type\": \"string\"\n                },\n                \"numcode\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"cou_code\",\n                \"name\",\n                \"cou_name\",\n                \"iso3\",\n                \"numcode\"\n              ]\n            }\n          },\n          \"required\": [\n            \"id\",\n            \"country_code\",\n            \"Country\"\n          ]\n        }\n      },\n      \"required\": [\n        \"id\",\n        \"name\",\n        \"short_name\",\n        \"exclude_in_reports_if_no_entitlement\",\n        \"include_in_bradford_factor_report\",\n        \"employee_nominee_enabled\",\n        \"deletable\",\n        \"leave_rule_modifiable\",\n        \"deleted\",\n        \"operational_country_id\",\n        \"hour_based\",\n        \"is_short_term\",\n        \"leaveRules\",\n        \"OperationalCountry\"\n      ]\n    }\n  },\n  \"required\": [\n    \"success\",\n    \"data\"\n  ]\n}\n"
+      "value": "{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"title\":\"Leave Type API Response\",\"type\":\"object\",\"properties\":{\"success\":{\"type\":\"boolean\"},\"data\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"short_name\":{\"type\":[\"string\",\"null\"]},\"exclude_in_reports_if_no_entitlement\":{\"type\":\"boolean\"},\"include_in_bradford_factor_report\":{\"type\":\"boolean\"},\"employee_nominee_enabled\":{\"type\":\"boolean\"},\"deletable\":{\"type\":\"boolean\"},\"leave_rule_modifiable\":{\"type\":\"boolean\"},\"deleted\":{\"type\":\"string\"},\"operational_country_id\":{\"type\":\"string\"},\"hour_based\":{\"type\":\"boolean\"},\"is_short_term\":{\"type\":\"boolean\"},\"leaveRules\":{\"type\":\"string\"},\"OperationalCountry\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"country_code\":{\"type\":\"string\"},\"Country\":{\"type\":\"object\",\"properties\":{\"cou_code\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"cou_name\":{\"type\":\"string\"},\"iso3\":{\"type\":\"string\"},\"numcode\":{\"type\":\"string\"}},\"required\":[\"cou_code\",\"name\",\"cou_name\",\"iso3\",\"numcode\"]}},\"required\":[\"id\",\"country_code\",\"Country\"]}},\"required\":[\"id\",\"name\",\"short_name\",\"exclude_in_reports_if_no_entitlement\",\"include_in_bradford_factor_report\",\"employee_nominee_enabled\",\"deletable\",\"leave_rule_modifiable\",\"deleted\",\"operational_country_id\",\"hour_based\",\"is_short_term\",\"leaveRules\",\"OperationalCountry\"]}},\"required\":[\"success\",\"data\"]}"
     },
     {
       "key": "getLeaveTypeSchema",
-      "value": "{\"$schema\": \"http://json-schema.org/draft-07/schema#\",\n  \"title\": \"Leave Types List Response\",\n  \"type\": \"object\",\n  \"required\": [\"data\", \"meta\"],\n  \"additionalProperties\": false,\n  \"properties\": {\n    \"data\": {\n      \"type\": \"array\",\n      \"items\": { \"$ref\": \"#/definitions/leaveType\" }\n    },\n    \"meta\": {\n      \"type\": \"object\",\n      \"required\": [\"count\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"count\": { \"type\": \"integer\", \"minimum\": 0 }\n      }\n    }\n  },\n  \"definitions\": {\n    \"numericString\": {\n      \"type\": \"string\",\n      \"pattern\": \"^[0-9]+$\"\n    },\n    \"leaveType\": {\n      \"type\": \"object\",\n      \"required\": [\n        \"id\",\n        \"name\",\n        \"short_name\",\n        \"exclude_in_reports_if_no_entitlement\",\n        \"include_in_bradford_factor_report\",\n        \"employee_nominee_enabled\",\n        \"deletable\",\n        \"leave_rule_modifiable\",\n        \"deleted\",\n        \"operational_country_id\",\n        \"hour_based\",\n        \"is_short_term\",\n        \"leaveRules\",\n        \"OperationalCountry\",\n        \"defaultEntitlementValidityDays\"\n      ],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/definitions/numericString\" },\n        \"name\": { \"type\": \"string\", \"minLength\": 1 },\n        \"short_name\": { \"type\": [\"string\", \"null\"] },\n        \"exclude_in_reports_if_no_entitlement\": { \"type\": \"boolean\" },\n        \"include_in_bradford_factor_report\": { \"type\": \"boolean\" },\n        \"employee_nominee_enabled\": { \"type\": \"boolean\" },\n        \"deletable\": { \"type\": \"boolean\" },\n        \"leave_rule_modifiable\": { \"type\": \"boolean\" },\n        \"deleted\": { \"type\": \"string\", \"enum\": [\"0\", \"1\"] },\n        \"operational_country_id\": { \"$ref\": \"#/definitions/numericString\" },\n        \"hour_based\": { \"type\": \"boolean\" },\n        \"is_short_term\": { \"type\": \"boolean\" },\n        \"leaveRules\": { \"$ref\": \"#/definitions/leaveRules\" },\n        \"OperationalCountry\": { \"$ref\": \"#/definitions/operationalCountry\" },\n        \"defaultEntitlementValidityDays\": {\n          \"oneOf\": [\n            { \"$ref\": \"#/definitions/numericString\" },\n            { \"type\": \"null\" }\n          ]\n        }\n      }\n    },\n    \"leaveRules\": {\n      \"type\": \"object\",\n      \"required\": [\n        \"adminAssigns\",\n        \"supervisorAssigns\",\n        \"essApplies\",\n        \"adminAdjust\",\n        \"isAccrue\",\n        \"isCarryForward\",\n        \"showProjectedBalance\",\n        \"attachment\",\n        \"attachmentMandatory\",\n        \"holidaysAsWorkingDay\",\n        \"weekendsAsWorkingDay\",\n        \"showWarningUponInsufficientBalance\"\n      ],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"adminAssigns\": { \"type\": \"boolean\" },\n        \"supervisorAssigns\": { \"type\": \"boolean\" },\n        \"essApplies\": { \"type\": \"boolean\" },\n        \"adminAdjust\": { \"type\": \"boolean\" },\n        \"isAccrue\": { \"type\": \"boolean\" },\n        \"isCarryForward\": { \"type\": \"boolean\" },\n        \"showProjectedBalance\": { \"type\": \"boolean\" },\n        \"attachment\": { \"type\": \"boolean\" },\n        \"attachmentMandatory\": { \"type\": \"boolean\" },\n        \"holidaysAsWorkingDay\": { \"type\": \"boolean\" },\n        \"weekendsAsWorkingDay\": { \"type\": \"boolean\" },\n        \"showWarningUponInsufficientBalance\": { \"type\": \"boolean\" }\n      }\n    },\n    \"operationalCountry\": {\n      \"type\": \"object\",\n      \"required\": [\"id\", \"country_code\", \"Country\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/definitions/numericString\" },\n        \"country_code\": { \"type\": \"string\", \"pattern\": \"^[A-Z]{2}$\" },\n        \"Country\": { \"$ref\": \"#/definitions/country\" }\n      }\n    },\n    \"country\": {\n      \"type\": \"object\",\n      \"required\": [\"cou_code\", \"name\", \"cou_name\", \"iso3\", \"numcode\", \"Location\"],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"cou_code\": { \"type\": \"string\", \"pattern\": \"^[A-Z]{2}$\" },\n        \"name\": { \"type\": \"string\", \"minLength\": 1 },\n        \"cou_name\": { \"type\": \"string\", \"minLength\": 1 },\n        \"iso3\": { \"type\": \"string\", \"pattern\": \"^[A-Z]{3}$\" },\n        \"numcode\": { \"$ref\": \"#/definitions/numericString\" },\n        \"Location\": {\n          \"type\": \"array\",\n          \"items\": { \"$ref\": \"#/definitions/location\" }\n        }\n      }\n    },\n    \"location\": {\n      \"type\": \"object\",\n      \"required\": [\n        \"id\",\n        \"name\",\n        \"countryCode\",\n        \"time_zone\",\n        \"province\",\n        \"city\",\n        \"address\",\n        \"zipCode\",\n        \"phone\",\n        \"fax\",\n        \"notes\",\n        \"eeo_applicable\"\n      ],\n      \"additionalProperties\": false,\n      \"properties\": {\n        \"id\": { \"$ref\": \"#/definitions/numericString\" },\n        \"name\": { \"type\": \"string\", \"minLength\": 1 },\n        \"countryCode\": { \"type\": \"string\", \"pattern\": \"^[A-Z]{2}$\" },\n        \"time_zone\": { \"type\": \"string\", \"minLength\": 1 },\n        \"province\": { \"type\": \"string\" },\n        \"city\": { \"type\": \"string\" },\n        \"address\": { \"type\": \"string\" },\n        \"zipCode\": { \"type\": \"string\" },\n        \"phone\": { \"type\": \"string\" },\n        \"fax\": { \"type\": \"string\" },\n        \"notes\": { \"type\": \"string\" },\n        \"eeo_applicable\": { \"enum\": [\"0\", \"1\", null] }\n      }\n    }\n  }\n}"
+      "value": "{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"title\":\"Leave Types List Response\",\"type\":\"object\",\"required\":[\"data\",\"meta\"],\"additionalProperties\":false,\"properties\":{\"data\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/definitions/leaveType\"}},\"meta\":{\"type\":\"object\",\"required\":[\"count\"],\"additionalProperties\":false,\"properties\":{\"count\":{\"type\":\"integer\",\"minimum\":0}}}},\"definitions\":{\"numericString\":{\"type\":\"string\",\"pattern\":\"^[0-9]+$\"},\"leaveType\":{\"type\":\"object\",\"required\":[\"id\",\"name\",\"short_name\",\"exclude_in_reports_if_no_entitlement\",\"include_in_bradford_factor_report\",\"employee_nominee_enabled\",\"deletable\",\"leave_rule_modifiable\",\"deleted\",\"operational_country_id\",\"hour_based\",\"is_short_term\",\"leaveRules\",\"OperationalCountry\",\"defaultEntitlementValidityDays\"],\"additionalProperties\":false,\"properties\":{\"id\":{\"$ref\":\"#/definitions/numericString\"},\"name\":{\"type\":\"string\",\"minLength\":1},\"short_name\":{\"type\":[\"string\",\"null\"]},\"exclude_in_reports_if_no_entitlement\":{\"type\":\"boolean\"},\"include_in_bradford_factor_report\":{\"type\":\"boolean\"},\"employee_nominee_enabled\":{\"type\":\"boolean\"},\"deletable\":{\"type\":\"boolean\"},\"leave_rule_modifiable\":{\"type\":\"boolean\"},\"deleted\":{\"type\":\"string\",\"enum\":[\"0\",\"1\"]},\"operational_country_id\":{\"$ref\":\"#/definitions/numericString\"},\"hour_based\":{\"type\":\"boolean\"},\"is_short_term\":{\"type\":\"boolean\"},\"leaveRules\":{\"$ref\":\"#/definitions/leaveRules\"},\"OperationalCountry\":{\"$ref\":\"#/definitions/operationalCountry\"},\"defaultEntitlementValidityDays\":{\"oneOf\":[{\"$ref\":\"#/definitions/numericString\"},{\"type\":\"null\"}]}}},\"leaveRules\":{\"type\":\"object\",\"required\":[\"adminAssigns\",\"supervisorAssigns\",\"essApplies\",\"adminAdjust\",\"isAccrue\",\"isCarryForward\",\"showProjectedBalance\",\"attachment\",\"attachmentMandatory\",\"holidaysAsWorkingDay\",\"weekendsAsWorkingDay\",\"showWarningUponInsufficientBalance\"],\"additionalProperties\":false,\"properties\":{\"adminAssigns\":{\"type\":\"boolean\"},\"supervisorAssigns\":{\"type\":\"boolean\"},\"essApplies\":{\"type\":\"boolean\"},\"adminAdjust\":{\"type\":\"boolean\"},\"isAccrue\":{\"type\":\"boolean\"},\"isCarryForward\":{\"type\":\"boolean\"},\"showProjectedBalance\":{\"type\":\"boolean\"},\"attachment\":{\"type\":\"boolean\"},\"attachmentMandatory\":{\"type\":\"boolean\"},\"holidaysAsWorkingDay\":{\"type\":\"boolean\"},\"weekendsAsWorkingDay\":{\"type\":\"boolean\"},\"showWarningUponInsufficientBalance\":{\"type\":\"boolean\"}}},\"operationalCountry\":{\"type\":\"object\",\"required\":[\"id\",\"country_code\",\"Country\"],\"additionalProperties\":false,\"properties\":{\"id\":{\"$ref\":\"#/definitions/numericString\"},\"country_code\":{\"type\":\"string\",\"pattern\":\"^[A-Z]{2}$\"},\"Country\":{\"$ref\":\"#/definitions/country\"}}},\"country\":{\"type\":\"object\",\"required\":[\"cou_code\",\"name\",\"cou_name\",\"iso3\",\"numcode\",\"Location\"],\"additionalProperties\":false,\"properties\":{\"cou_code\":{\"type\":\"string\",\"pattern\":\"^[A-Z]{2}$\"},\"name\":{\"type\":\"string\",\"minLength\":1},\"cou_name\":{\"type\":\"string\",\"minLength\":1},\"iso3\":{\"type\":\"string\",\"pattern\":\"^[A-Z]{3}$\"},\"numcode\":{\"$ref\":\"#/definitions/numericString\"},\"Location\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/definitions/location\"}}}},\"location\":{\"type\":\"object\",\"required\":[\"id\",\"name\",\"countryCode\",\"time_zone\",\"province\",\"city\",\"address\",\"zipCode\",\"phone\",\"fax\",\"notes\",\"eeo_applicable\"],\"additionalProperties\":false,\"properties\":{\"id\":{\"$ref\":\"#/definitions/numericString\"},\"name\":{\"type\":\"string\",\"minLength\":1},\"countryCode\":{\"type\":\"string\",\"pattern\":\"^[A-Z]{2}$\"},\"time_zone\":{\"type\":\"string\",\"minLength\":1},\"province\":{\"type\":\"string\"},\"city\":{\"type\":\"string\"},\"address\":{\"type\":\"string\"},\"zipCode\":{\"type\":\"string\"},\"phone\":{\"type\":\"string\"},\"fax\":{\"type\":\"string\"},\"notes\":{\"type\":\"string\"},\"eeo_applicable\":{\"enum\":[\"0\",\"1\",null]}}}}}"
+    },
+    {
+      "key": "leaveTypeList",
+      "value": "[]"
     }
   ]
 }
