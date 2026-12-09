@@ -68,6 +68,94 @@
                       "name": "MD-001 get or create the master location of the row",
                       "event": [
                         {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "// master-data gate: a failed check marks this leaf as failed in md_status, which blocks the rest",
+                              "// of the suite (see the collection pre-request script)",
+                              "const MD_LEAF = \"locations\";",
+                              "const mdFail = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    // keep the first failure: it is the cause",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "};",
+                              "const mdTest = (name, fn) => pm.test(name, function () {",
+                              "    try {",
+                              "        fn();",
+                              "    } catch (e) {",
+                              "        mdFail(name);",
+                              "        throw e;",
+                              "    }",
+                              "});",
+                              "",
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const ref = pm.variables.get(\"md_ref\");",
+                              "const definition = JSON.parse(pm.environment.get(`md_location_${ref}_definition`) || \"{}\");",
+                              "let records = [];",
+                              "try {",
+                              "    records = (pm.response.json() || {}).data || [];",
+                              "} catch (e) {",
+                              "    // a non-JSON body fails the status test below",
+                              "}",
+                              "",
+                              "mdTest(\"Locations are listed\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(records, \"data\").to.be.an(\"array\");",
+                              "});",
+                              "",
+                              "const matches = records.filter(r => norm(r.name) === definition.name);",
+                              "",
+                              "mdTest(`Master location \"${definition.name}\" exists at most once`, function () {",
+                              "    pm.expect(matches.length, `locations named \"${definition.name}\"`).to.be.at.most(1);",
+                              "});",
+                              "",
+                              "// side effect: {{md_location_<md_ref>_id}}, {{md_location_<md_ref>_name}} and the md_locations map (md_ref -> id)",
+                              "// are consumed by MD-002 and by any test that needs master data",
+                              "const keep = id => {",
+                              "    pm.environment.set(`md_location_${ref}_id`, String(id));",
+                              "    pm.environment.set(`md_location_${ref}_name`, definition.name);",
+                              "    const all = JSON.parse(pm.environment.get(\"md_locations\") || \"{}\");",
+                              "    all[ref] = String(id);",
+                              "    pm.environment.set(\"md_locations\", JSON.stringify(all));",
+                              "};",
+                              "",
+                              "if (matches.length === 1) {",
+                              "    keep(matches[0].id);",
+                              "} else if (matches.length === 0) {",
+                              "    // not on this instance yet: create it once, later runs reuse it",
+                              "    pm.sendRequest({",
+                              "        url: `${pm.environment.get(\"baseURL\")}/api/locations`,",
+                              "        method: \"POST\",",
+                              "        header: { \"Authorization\": `Bearer ${pm.environment.get(\"accessToken\")}`, \"Content-Type\": \"application/json\" },",
+                              "        body: { mode: \"raw\", raw: JSON.stringify(definition) }",
+                              "    }, (err, res) => {",
+                              "        let created = {};",
+                              "        if (!err && res.code === 201) {",
+                              "            created = (res.json() || {}).data || {};",
+                              "        }",
+                              "        mdTest(`Master location \"${definition.name}\" is created when it does not exist`, function () {",
+                              "            pm.expect(err, \"request error\").to.equal(null);",
+                              "            pm.expect(res && res.code, `create status, body: ${res ? res.text() : \"\"}`).to.eql(201);",
+                              "            pm.expect(norm(created.id), \"created id\").to.not.equal(\"\");",
+                              "        });",
+                              "        if (norm(created.id) !== \"\") {",
+                              "            keep(created.id);",
+                              "        }",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
                           "listen": "prerequest",
                           "script": {
                             "exec": [
@@ -121,69 +209,6 @@
                             ],
                             "type": "text/javascript"
                           }
-                        },
-                        {
-                          "listen": "test",
-                          "script": {
-                            "exec": [
-                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
-                              "const ref = pm.variables.get(\"md_ref\");",
-                              "const definition = JSON.parse(pm.environment.get(`md_location_${ref}_definition`) || \"{}\");",
-                              "let records = [];",
-                              "try {",
-                              "    records = (pm.response.json() || {}).data || [];",
-                              "} catch (e) {",
-                              "    // a non-JSON body fails the status test below",
-                              "}",
-                              "",
-                              "pm.test(\"Locations are listed\", function () {",
-                              "    pm.response.to.have.status(200);",
-                              "    pm.expect(records, \"data\").to.be.an(\"array\");",
-                              "});",
-                              "",
-                              "const matches = records.filter(r => norm(r.name) === definition.name);",
-                              "",
-                              "pm.test(`Master location \"${definition.name}\" exists at most once`, function () {",
-                              "    pm.expect(matches.length, `locations named \"${definition.name}\"`).to.be.at.most(1);",
-                              "});",
-                              "",
-                              "// side effect: {{md_location_<md_ref>_id}}, {{md_location_<md_ref>_name}} and the md_locations map (md_ref -> id)",
-                              "// are consumed by MD-002 and by any test that needs master data",
-                              "const keep = id => {",
-                              "    pm.environment.set(`md_location_${ref}_id`, String(id));",
-                              "    pm.environment.set(`md_location_${ref}_name`, definition.name);",
-                              "    const all = JSON.parse(pm.environment.get(\"md_locations\") || \"{}\");",
-                              "    all[ref] = String(id);",
-                              "    pm.environment.set(\"md_locations\", JSON.stringify(all));",
-                              "};",
-                              "",
-                              "if (matches.length === 1) {",
-                              "    keep(matches[0].id);",
-                              "} else if (matches.length === 0) {",
-                              "    // not on this instance yet: create it once, later runs reuse it",
-                              "    pm.sendRequest({",
-                              "        url: `${pm.environment.get(\"baseURL\")}/api/locations`,",
-                              "        method: \"POST\",",
-                              "        header: { \"Authorization\": `Bearer ${pm.environment.get(\"accessToken\")}`, \"Content-Type\": \"application/json\" },",
-                              "        body: { mode: \"raw\", raw: JSON.stringify(definition) }",
-                              "    }, (err, res) => {",
-                              "        let created = {};",
-                              "        if (!err && res.code === 201) {",
-                              "            created = (res.json() || {}).data || {};",
-                              "        }",
-                              "        pm.test(`Master location \"${definition.name}\" is created when it does not exist`, function () {",
-                              "            pm.expect(err, \"request error\").to.equal(null);",
-                              "            pm.expect(res && res.code, `create status, body: ${res ? res.text() : \"\"}`).to.eql(201);",
-                              "            pm.expect(norm(created.id), \"created id\").to.not.equal(\"\");",
-                              "        });",
-                              "        if (norm(created.id) !== \"\") {",
-                              "            keep(created.id);",
-                              "        }",
-                              "    });",
-                              "}"
-                            ],
-                            "type": "text/javascript"
-                          }
                         }
                       ],
                       "request": {
@@ -209,10 +234,30 @@
                           "listen": "prerequest",
                           "script": {
                             "exec": [
+                              "const MD_LEAF = \"locations\";",
                               "const ref = pm.iterationData.get(\"md_ref\");",
                               "const id = pm.environment.get(`md_location_${ref}_id`);",
+                              "// When MD-001 did not find or create this row's record, its failed check is already in md_status and",
+                              "// this request is not sent: a thrown error would not stop Newman from sending it, and it would then",
+                              "// check another row's record. If MD-001 stopped on a script error (no failed check), record the cause",
+                              "// here, so the leaf cannot end \"ok\".",
+                              "const skipRow = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "    console.error(`${pm.info.requestName}, row ${pm.info.iteration + 1} not sent: ${reason}`);",
+                              "    pm.execution.skipRequest();",
+                              "};",
                               "if (!id) {",
-                              "    throw new Error(`Precondition failed: md_location_${ref}_id not set by MD-001`);",
+                              "    skipRow(`md_location_${ref}_id not set by MD-001`);",
+                              "    return;",
                               "}",
                               "// the id of this row's record, for the URL",
                               "pm.variables.set(\"md_record_id\", id);"
@@ -224,6 +269,31 @@
                           "listen": "test",
                           "script": {
                             "exec": [
+                              "// master-data gate: a failed check marks this leaf as failed in md_status, which blocks the rest",
+                              "// of the suite (see the collection pre-request script)",
+                              "const MD_LEAF = \"locations\";",
+                              "const mdFail = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    // keep the first failure: it is the cause",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "};",
+                              "const mdTest = (name, fn) => pm.test(name, function () {",
+                              "    try {",
+                              "        fn();",
+                              "    } catch (e) {",
+                              "        mdFail(name);",
+                              "        throw e;",
+                              "    }",
+                              "});",
+                              "",
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const ref = pm.iterationData.get(\"md_ref\");",
                               "const definition = JSON.parse(pm.environment.get(`md_location_${ref}_definition`) || \"{}\");",
@@ -234,18 +304,27 @@
                               "    // a non-JSON body fails the status test below",
                               "}",
                               "",
-                              "pm.test(\"Master location is returned\", function () {",
+                              "mdTest(\"Master location is returned\", function () {",
                               "    pm.response.to.have.status(200);",
                               "    pm.expect(norm(responseData.id), \"id\").to.eql(norm(pm.environment.get(`md_location_${ref}_id`)));",
                               "});",
                               "",
-                              "pm.test(\"Master location matches its CSV row\", function () {",
+                              "mdTest(\"Master location matches its CSV row\", function () {",
                               "    [\"name\", \"countryCode\", \"city\", \"zipCode\", \"time_zone\", \"address\", \"phone\", \"notes\"].forEach(field => {",
                               "        pm.expect(norm(responseData[field]), field).to.eql(norm(definition[field]));",
                               "    });",
                               "    // the state of a US location comes back as the province",
                               "    pm.expect(norm(responseData.province), \"province\").to.eql(norm(definition.state || definition.province));",
-                              "});"
+                              "});",
+                              "",
+                              "// last row of the run and no check of this leaf failed: its master data is ready",
+                              "if (pm.info.iteration === pm.info.iterationCount - 1) {",
+                              "    const status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    if (status[MD_LEAF] === \"running\") {",
+                              "        status[MD_LEAF] = \"ok\";",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "}"
                             ],
                             "type": "text/javascript"
                           }
@@ -281,6 +360,94 @@
                     {
                       "name": "MD-003 get or create the master job title of the row",
                       "event": [
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "// master-data gate: a failed check marks this leaf as failed in md_status, which blocks the rest",
+                              "// of the suite (see the collection pre-request script)",
+                              "const MD_LEAF = \"job_titles\";",
+                              "const mdFail = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    // keep the first failure: it is the cause",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "};",
+                              "const mdTest = (name, fn) => pm.test(name, function () {",
+                              "    try {",
+                              "        fn();",
+                              "    } catch (e) {",
+                              "        mdFail(name);",
+                              "        throw e;",
+                              "    }",
+                              "});",
+                              "",
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const ref = pm.variables.get(\"md_ref\");",
+                              "const definition = JSON.parse(pm.environment.get(`md_job_title_${ref}_definition`) || \"{}\");",
+                              "let records = [];",
+                              "try {",
+                              "    records = (pm.response.json() || {}).data || [];",
+                              "} catch (e) {",
+                              "    // a non-JSON body fails the status test below",
+                              "}",
+                              "",
+                              "mdTest(\"Job titles are listed\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(records, \"data\").to.be.an(\"array\");",
+                              "});",
+                              "",
+                              "const matches = records.filter(r => norm(r.jobTitleName) === definition.jobTitleName && norm(r.isDeleted) === \"0\");",
+                              "",
+                              "mdTest(`Master job title \"${definition.jobTitleName}\" exists at most once`, function () {",
+                              "    pm.expect(matches.length, `job titles named \"${definition.jobTitleName}\"`).to.be.at.most(1);",
+                              "});",
+                              "",
+                              "// side effect: {{md_job_title_<md_ref>_id}}, {{md_job_title_<md_ref>_name}} and the md_job_titles map (md_ref -> id)",
+                              "// are consumed by MD-004 and by any test that needs master data",
+                              "const keep = id => {",
+                              "    pm.environment.set(`md_job_title_${ref}_id`, String(id));",
+                              "    pm.environment.set(`md_job_title_${ref}_name`, definition.jobTitleName);",
+                              "    const all = JSON.parse(pm.environment.get(\"md_job_titles\") || \"{}\");",
+                              "    all[ref] = String(id);",
+                              "    pm.environment.set(\"md_job_titles\", JSON.stringify(all));",
+                              "};",
+                              "",
+                              "if (matches.length === 1) {",
+                              "    keep(matches[0].id);",
+                              "} else if (matches.length === 0) {",
+                              "    // not on this instance yet: create it once, later runs reuse it",
+                              "    pm.sendRequest({",
+                              "        url: `${pm.environment.get(\"baseURL\")}/api/job-titles`,",
+                              "        method: \"POST\",",
+                              "        header: { \"Authorization\": `Bearer ${pm.environment.get(\"accessToken\")}`, \"Content-Type\": \"application/json\" },",
+                              "        body: { mode: \"raw\", raw: JSON.stringify(definition) }",
+                              "    }, (err, res) => {",
+                              "        let created = {};",
+                              "        if (!err && res.code === 201) {",
+                              "            created = (res.json() || {}).data || {};",
+                              "        }",
+                              "        mdTest(`Master job title \"${definition.jobTitleName}\" is created when it does not exist`, function () {",
+                              "            pm.expect(err, \"request error\").to.equal(null);",
+                              "            pm.expect(res && res.code, `create status, body: ${res ? res.text() : \"\"}`).to.eql(201);",
+                              "            pm.expect(norm(created.id), \"created id\").to.not.equal(\"\");",
+                              "        });",
+                              "        if (norm(created.id) !== \"\") {",
+                              "            keep(created.id);",
+                              "        }",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
                         {
                           "listen": "prerequest",
                           "script": {
@@ -323,69 +490,6 @@
                             ],
                             "type": "text/javascript"
                           }
-                        },
-                        {
-                          "listen": "test",
-                          "script": {
-                            "exec": [
-                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
-                              "const ref = pm.variables.get(\"md_ref\");",
-                              "const definition = JSON.parse(pm.environment.get(`md_job_title_${ref}_definition`) || \"{}\");",
-                              "let records = [];",
-                              "try {",
-                              "    records = (pm.response.json() || {}).data || [];",
-                              "} catch (e) {",
-                              "    // a non-JSON body fails the status test below",
-                              "}",
-                              "",
-                              "pm.test(\"Job titles are listed\", function () {",
-                              "    pm.response.to.have.status(200);",
-                              "    pm.expect(records, \"data\").to.be.an(\"array\");",
-                              "});",
-                              "",
-                              "const matches = records.filter(r => norm(r.jobTitleName) === definition.jobTitleName && norm(r.isDeleted) === \"0\");",
-                              "",
-                              "pm.test(`Master job title \"${definition.jobTitleName}\" exists at most once`, function () {",
-                              "    pm.expect(matches.length, `job titles named \"${definition.jobTitleName}\"`).to.be.at.most(1);",
-                              "});",
-                              "",
-                              "// side effect: {{md_job_title_<md_ref>_id}}, {{md_job_title_<md_ref>_name}} and the md_job_titles map (md_ref -> id)",
-                              "// are consumed by MD-004 and by any test that needs master data",
-                              "const keep = id => {",
-                              "    pm.environment.set(`md_job_title_${ref}_id`, String(id));",
-                              "    pm.environment.set(`md_job_title_${ref}_name`, definition.jobTitleName);",
-                              "    const all = JSON.parse(pm.environment.get(\"md_job_titles\") || \"{}\");",
-                              "    all[ref] = String(id);",
-                              "    pm.environment.set(\"md_job_titles\", JSON.stringify(all));",
-                              "};",
-                              "",
-                              "if (matches.length === 1) {",
-                              "    keep(matches[0].id);",
-                              "} else if (matches.length === 0) {",
-                              "    // not on this instance yet: create it once, later runs reuse it",
-                              "    pm.sendRequest({",
-                              "        url: `${pm.environment.get(\"baseURL\")}/api/job-titles`,",
-                              "        method: \"POST\",",
-                              "        header: { \"Authorization\": `Bearer ${pm.environment.get(\"accessToken\")}`, \"Content-Type\": \"application/json\" },",
-                              "        body: { mode: \"raw\", raw: JSON.stringify(definition) }",
-                              "    }, (err, res) => {",
-                              "        let created = {};",
-                              "        if (!err && res.code === 201) {",
-                              "            created = (res.json() || {}).data || {};",
-                              "        }",
-                              "        pm.test(`Master job title \"${definition.jobTitleName}\" is created when it does not exist`, function () {",
-                              "            pm.expect(err, \"request error\").to.equal(null);",
-                              "            pm.expect(res && res.code, `create status, body: ${res ? res.text() : \"\"}`).to.eql(201);",
-                              "            pm.expect(norm(created.id), \"created id\").to.not.equal(\"\");",
-                              "        });",
-                              "        if (norm(created.id) !== \"\") {",
-                              "            keep(created.id);",
-                              "        }",
-                              "    });",
-                              "}"
-                            ],
-                            "type": "text/javascript"
-                          }
                         }
                       ],
                       "request": {
@@ -411,10 +515,30 @@
                           "listen": "prerequest",
                           "script": {
                             "exec": [
+                              "const MD_LEAF = \"job_titles\";",
                               "const ref = pm.iterationData.get(\"md_ref\");",
                               "const id = pm.environment.get(`md_job_title_${ref}_id`);",
+                              "// When MD-003 did not find or create this row's record, its failed check is already in md_status and",
+                              "// this request is not sent: a thrown error would not stop Newman from sending it, and it would then",
+                              "// check another row's record. If MD-003 stopped on a script error (no failed check), record the cause",
+                              "// here, so the leaf cannot end \"ok\".",
+                              "const skipRow = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "    console.error(`${pm.info.requestName}, row ${pm.info.iteration + 1} not sent: ${reason}`);",
+                              "    pm.execution.skipRequest();",
+                              "};",
                               "if (!id) {",
-                              "    throw new Error(`Precondition failed: md_job_title_${ref}_id not set by MD-003`);",
+                              "    skipRow(`md_job_title_${ref}_id not set by MD-003`);",
+                              "    return;",
                               "}",
                               "// the id of this row's record, for the URL",
                               "pm.variables.set(\"md_record_id\", id);"
@@ -426,6 +550,31 @@
                           "listen": "test",
                           "script": {
                             "exec": [
+                              "// master-data gate: a failed check marks this leaf as failed in md_status, which blocks the rest",
+                              "// of the suite (see the collection pre-request script)",
+                              "const MD_LEAF = \"job_titles\";",
+                              "const mdFail = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    // keep the first failure: it is the cause",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "};",
+                              "const mdTest = (name, fn) => pm.test(name, function () {",
+                              "    try {",
+                              "        fn();",
+                              "    } catch (e) {",
+                              "        mdFail(name);",
+                              "        throw e;",
+                              "    }",
+                              "});",
+                              "",
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const ref = pm.iterationData.get(\"md_ref\");",
                               "const definition = JSON.parse(pm.environment.get(`md_job_title_${ref}_definition`) || \"{}\");",
@@ -436,20 +585,29 @@
                               "    // a non-JSON body fails the status test below",
                               "}",
                               "",
-                              "pm.test(\"Master job title is returned\", function () {",
+                              "mdTest(\"Master job title is returned\", function () {",
                               "    pm.response.to.have.status(200);",
                               "    pm.expect(norm(responseData.id), \"id\").to.eql(norm(pm.environment.get(`md_job_title_${ref}_id`)));",
                               "});",
                               "",
-                              "pm.test(\"Master job title matches its CSV row\", function () {",
+                              "mdTest(\"Master job title matches its CSV row\", function () {",
                               "    [\"jobTitleName\", \"jobDescription\", \"note\"].forEach(field => {",
                               "        pm.expect(norm(responseData[field]), field).to.eql(norm(definition[field]));",
                               "    });",
                               "});",
                               "",
-                              "pm.test(\"Master job title is active\", function () {",
+                              "mdTest(\"Master job title is active\", function () {",
                               "    pm.expect(norm(responseData.isDeleted), \"isDeleted\").to.eql(\"0\");",
-                              "});"
+                              "});",
+                              "",
+                              "// last row of the run and no check of this leaf failed: its master data is ready",
+                              "if (pm.info.iteration === pm.info.iterationCount - 1) {",
+                              "    const status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    if (status[MD_LEAF] === \"running\") {",
+                              "        status[MD_LEAF] = \"ok\";",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "}"
                             ],
                             "type": "text/javascript"
                           }
@@ -485,6 +643,106 @@
                     {
                       "name": "MD-005 get or create the master subunit of the row",
                       "event": [
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "// master-data gate: a failed check marks this leaf as failed in md_status, which blocks the rest",
+                              "// of the suite (see the collection pre-request script)",
+                              "const MD_LEAF = \"subunits\";",
+                              "const mdFail = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    // keep the first failure: it is the cause",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "};",
+                              "const mdTest = (name, fn) => pm.test(name, function () {",
+                              "    try {",
+                              "        fn();",
+                              "    } catch (e) {",
+                              "        mdFail(name);",
+                              "        throw e;",
+                              "    }",
+                              "});",
+                              "",
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const ref = pm.variables.get(\"md_ref\");",
+                              "const definition = JSON.parse(pm.environment.get(`md_subunit_${ref}_definition`) || \"{}\");",
+                              "let records = [];",
+                              "try {",
+                              "    records = (pm.response.json() || {}).data || [];",
+                              "} catch (e) {",
+                              "    // a non-JSON body fails the status test below",
+                              "}",
+                              "",
+                              "mdTest(\"Subunits are listed\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(records, \"data\").to.be.an(\"array\");",
+                              "});",
+                              "",
+                              "// a blank parent means the root subunit (level 0) of this instance",
+                              "if (norm(definition.parent_id) === \"\") {",
+                              "    const root = records.find(r => norm(r.level) === \"0\");",
+                              "    mdTest(\"Root subunit is found\", function () {",
+                              "        pm.expect(root, \"subunit with level 0\").to.be.an(\"object\");",
+                              "    });",
+                              "    definition.parent_id = root ? norm(root.id) : \"\";",
+                              "    pm.environment.set(`md_subunit_${ref}_definition`, JSON.stringify(definition));",
+                              "}",
+                              "",
+                              "const matches = records.filter(r => norm(r.name) === definition.name);",
+                              "",
+                              "mdTest(`Master subunit \"${definition.name}\" exists at most once`, function () {",
+                              "    pm.expect(matches.length, `subunits named \"${definition.name}\"`).to.be.at.most(1);",
+                              "});",
+                              "",
+                              "// the subunit list has no parent id, so the parent of an existing subunit is checked by MD-006",
+                              "",
+                              "// side effect: {{md_subunit_<md_ref>_id}}, {{md_subunit_<md_ref>_name}} and the md_subunits map (md_ref -> id)",
+                              "// are consumed by MD-006 and by any test that needs master data",
+                              "const keep = id => {",
+                              "    pm.environment.set(`md_subunit_${ref}_id`, String(id));",
+                              "    pm.environment.set(`md_subunit_${ref}_name`, definition.name);",
+                              "    const all = JSON.parse(pm.environment.get(\"md_subunits\") || \"{}\");",
+                              "    all[ref] = String(id);",
+                              "    pm.environment.set(\"md_subunits\", JSON.stringify(all));",
+                              "};",
+                              "",
+                              "if (matches.length === 1) {",
+                              "    keep(matches[0].id);",
+                              "} else if (matches.length === 0) {",
+                              "    // not on this instance yet: create it once, later runs reuse it",
+                              "    pm.sendRequest({",
+                              "        url: `${pm.environment.get(\"baseURL\")}/api/subunits`,",
+                              "        method: \"POST\",",
+                              "        header: { \"Authorization\": `Bearer ${pm.environment.get(\"accessToken\")}`, \"Content-Type\": \"application/json\" },",
+                              "        body: { mode: \"raw\", raw: JSON.stringify(definition) }",
+                              "    }, (err, res) => {",
+                              "        let created = {};",
+                              "        if (!err && res.code === 201) {",
+                              "            created = (res.json() || {}).data || {};",
+                              "        }",
+                              "        mdTest(`Master subunit \"${definition.name}\" is created when it does not exist`, function () {",
+                              "            pm.expect(err, \"request error\").to.equal(null);",
+                              "            pm.expect(res && res.code, `create status, body: ${res ? res.text() : \"\"}`).to.eql(201);",
+                              "            pm.expect(norm(created.id), \"created id\").to.not.equal(\"\");",
+                              "        });",
+                              "        if (norm(created.id) !== \"\") {",
+                              "            keep(created.id);",
+                              "        }",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
                         {
                           "listen": "prerequest",
                           "script": {
@@ -538,81 +796,6 @@
                             ],
                             "type": "text/javascript"
                           }
-                        },
-                        {
-                          "listen": "test",
-                          "script": {
-                            "exec": [
-                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
-                              "const ref = pm.variables.get(\"md_ref\");",
-                              "const definition = JSON.parse(pm.environment.get(`md_subunit_${ref}_definition`) || \"{}\");",
-                              "let records = [];",
-                              "try {",
-                              "    records = (pm.response.json() || {}).data || [];",
-                              "} catch (e) {",
-                              "    // a non-JSON body fails the status test below",
-                              "}",
-                              "",
-                              "pm.test(\"Subunits are listed\", function () {",
-                              "    pm.response.to.have.status(200);",
-                              "    pm.expect(records, \"data\").to.be.an(\"array\");",
-                              "});",
-                              "",
-                              "// a blank parent means the root subunit (level 0) of this instance",
-                              "if (norm(definition.parent_id) === \"\") {",
-                              "    const root = records.find(r => norm(r.level) === \"0\");",
-                              "    pm.test(\"Root subunit is found\", function () {",
-                              "        pm.expect(root, \"subunit with level 0\").to.be.an(\"object\");",
-                              "    });",
-                              "    definition.parent_id = root ? norm(root.id) : \"\";",
-                              "    pm.environment.set(`md_subunit_${ref}_definition`, JSON.stringify(definition));",
-                              "}",
-                              "",
-                              "const matches = records.filter(r => norm(r.name) === definition.name);",
-                              "",
-                              "pm.test(`Master subunit \"${definition.name}\" exists at most once`, function () {",
-                              "    pm.expect(matches.length, `subunits named \"${definition.name}\"`).to.be.at.most(1);",
-                              "});",
-                              "",
-                              "// the subunit list has no parent id, so the parent of an existing subunit is checked by MD-006",
-                              "",
-                              "// side effect: {{md_subunit_<md_ref>_id}}, {{md_subunit_<md_ref>_name}} and the md_subunits map (md_ref -> id)",
-                              "// are consumed by MD-006 and by any test that needs master data",
-                              "const keep = id => {",
-                              "    pm.environment.set(`md_subunit_${ref}_id`, String(id));",
-                              "    pm.environment.set(`md_subunit_${ref}_name`, definition.name);",
-                              "    const all = JSON.parse(pm.environment.get(\"md_subunits\") || \"{}\");",
-                              "    all[ref] = String(id);",
-                              "    pm.environment.set(\"md_subunits\", JSON.stringify(all));",
-                              "};",
-                              "",
-                              "if (matches.length === 1) {",
-                              "    keep(matches[0].id);",
-                              "} else if (matches.length === 0) {",
-                              "    // not on this instance yet: create it once, later runs reuse it",
-                              "    pm.sendRequest({",
-                              "        url: `${pm.environment.get(\"baseURL\")}/api/subunits`,",
-                              "        method: \"POST\",",
-                              "        header: { \"Authorization\": `Bearer ${pm.environment.get(\"accessToken\")}`, \"Content-Type\": \"application/json\" },",
-                              "        body: { mode: \"raw\", raw: JSON.stringify(definition) }",
-                              "    }, (err, res) => {",
-                              "        let created = {};",
-                              "        if (!err && res.code === 201) {",
-                              "            created = (res.json() || {}).data || {};",
-                              "        }",
-                              "        pm.test(`Master subunit \"${definition.name}\" is created when it does not exist`, function () {",
-                              "            pm.expect(err, \"request error\").to.equal(null);",
-                              "            pm.expect(res && res.code, `create status, body: ${res ? res.text() : \"\"}`).to.eql(201);",
-                              "            pm.expect(norm(created.id), \"created id\").to.not.equal(\"\");",
-                              "        });",
-                              "        if (norm(created.id) !== \"\") {",
-                              "            keep(created.id);",
-                              "        }",
-                              "    });",
-                              "}"
-                            ],
-                            "type": "text/javascript"
-                          }
                         }
                       ],
                       "request": {
@@ -638,10 +821,30 @@
                           "listen": "prerequest",
                           "script": {
                             "exec": [
+                              "const MD_LEAF = \"subunits\";",
                               "const ref = pm.iterationData.get(\"md_ref\");",
                               "const id = pm.environment.get(`md_subunit_${ref}_id`);",
+                              "// When MD-005 did not find or create this row's record, its failed check is already in md_status and",
+                              "// this request is not sent: a thrown error would not stop Newman from sending it, and it would then",
+                              "// check another row's record. If MD-005 stopped on a script error (no failed check), record the cause",
+                              "// here, so the leaf cannot end \"ok\".",
+                              "const skipRow = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "    console.error(`${pm.info.requestName}, row ${pm.info.iteration + 1} not sent: ${reason}`);",
+                              "    pm.execution.skipRequest();",
+                              "};",
                               "if (!id) {",
-                              "    throw new Error(`Precondition failed: md_subunit_${ref}_id not set by MD-005`);",
+                              "    skipRow(`md_subunit_${ref}_id not set by MD-005`);",
+                              "    return;",
                               "}",
                               "// the id of this row's record, for the URL",
                               "pm.variables.set(\"md_record_id\", id);"
@@ -653,6 +856,31 @@
                           "listen": "test",
                           "script": {
                             "exec": [
+                              "// master-data gate: a failed check marks this leaf as failed in md_status, which blocks the rest",
+                              "// of the suite (see the collection pre-request script)",
+                              "const MD_LEAF = \"subunits\";",
+                              "const mdFail = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    // keep the first failure: it is the cause",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "};",
+                              "const mdTest = (name, fn) => pm.test(name, function () {",
+                              "    try {",
+                              "        fn();",
+                              "    } catch (e) {",
+                              "        mdFail(name);",
+                              "        throw e;",
+                              "    }",
+                              "});",
+                              "",
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const ref = pm.iterationData.get(\"md_ref\");",
                               "const definition = JSON.parse(pm.environment.get(`md_subunit_${ref}_definition`) || \"{}\");",
@@ -663,25 +891,34 @@
                               "    // a non-JSON body fails the status test below",
                               "}",
                               "",
-                              "pm.test(\"Master subunit is returned\", function () {",
+                              "mdTest(\"Master subunit is returned\", function () {",
                               "    pm.response.to.have.status(200);",
                               "    pm.expect(norm(responseData.id), \"id\").to.eql(norm(pm.environment.get(`md_subunit_${ref}_id`)));",
                               "});",
                               "",
-                              "pm.test(\"Master subunit matches its CSV row\", function () {",
+                              "mdTest(\"Master subunit matches its CSV row\", function () {",
                               "    pm.expect(norm(responseData.name), \"name\").to.eql(norm(definition.name));",
                               "    pm.expect(norm(responseData.unitId), \"unitId\").to.eql(norm(definition.unit_id));",
                               "    pm.expect(norm(responseData.description), \"description\").to.eql(norm(definition.description));",
                               "});",
                               "",
-                              "pm.test(\"Master subunit is one level below its parent\", function () {",
+                              "mdTest(\"Master subunit is one level below its parent\", function () {",
                               "    const parentRef = norm(pm.iterationData.get(\"sub_parentRef\")).trim();",
                               "    const expectedLevel = parentRef === \"\" ? 1 : Number(pm.environment.get(`md_subunit_${parentRef}_level`)) + 1;",
                               "    pm.expect(Number(responseData.level), \"level\").to.eql(expectedLevel);",
                               "});",
                               "",
                               "// side effect: the level of this row is used to check the rows below it",
-                              "pm.environment.set(`md_subunit_${ref}_level`, norm(responseData.level));"
+                              "pm.environment.set(`md_subunit_${ref}_level`, norm(responseData.level));",
+                              "",
+                              "// last row of the run and no check of this leaf failed: its master data is ready",
+                              "if (pm.info.iteration === pm.info.iterationCount - 1) {",
+                              "    const status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    if (status[MD_LEAF] === \"running\") {",
+                              "        status[MD_LEAF] = \"ok\";",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "}"
                             ],
                             "type": "text/javascript"
                           }
@@ -699,6 +936,494 @@
                             "api",
                             "subunits",
                             "{{md_record_id}}"
+                          ]
+                        }
+                      },
+                      "response": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Leave",
+          "item": [
+            {
+              "name": "Leave-Types",
+              "item": [
+                {
+                  "name": "get-or-create-master-leave-type",
+                  "item": [
+                    {
+                      "name": "MD-007 find the master leave type of the row",
+                      "event": [
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "// master-data gate: a failed check marks this leaf as failed in md_status, which blocks the rest",
+                              "// of the suite (see the collection pre-request script)",
+                              "const MD_LEAF = \"leave_types\";",
+                              "const mdFail = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    // keep the first failure: it is the cause",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "};",
+                              "const mdTest = (name, fn) => pm.test(name, function () {",
+                              "    try {",
+                              "        fn();",
+                              "    } catch (e) {",
+                              "        mdFail(name);",
+                              "        throw e;",
+                              "    }",
+                              "});",
+                              "",
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const ref = pm.variables.get(\"md_ref\");",
+                              "const definition = JSON.parse(pm.environment.get(`md_leave_type_${ref}_definition`) || \"{}\");",
+                              "let records = [];",
+                              "try {",
+                              "    records = (pm.response.json() || {}).data || [];",
+                              "} catch (e) {",
+                              "    // a non-JSON body fails the status test below",
+                              "}",
+                              "",
+                              "mdTest(\"Leave types are listed\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(records, \"data\").to.be.an(\"array\");",
+                              "});",
+                              "",
+                              "// names are unique across all countries and case-insensitive (the API trims them)",
+                              "const key = v => norm(v).trim().toLowerCase();",
+                              "const matches = records.filter(r => key(r.name) === key(definition.name) && norm(r.deleted) === \"0\");",
+                              "",
+                              "mdTest(`Master leave type \"${definition.name}\" exists at most once`, function () {",
+                              "    pm.expect(matches.length, `active leave types named \"${definition.name}\"`).to.be.at.most(1);",
+                              "});",
+                              "",
+                              "// side effect: {{md_leave_type_<md_ref>_id}}, {{md_leave_type_<md_ref>_name}} and the md_leave_types map",
+                              "// (md_ref -> id) are consumed by MD-008 / MD-009 and by any test that needs master data;",
+                              "// MD-008 creates the record when it is not found here",
+                              "if (matches.length === 1) {",
+                              "    const id = norm(matches[0].id);",
+                              "    pm.environment.set(`md_leave_type_${ref}_id`, id);",
+                              "    pm.environment.set(`md_leave_type_${ref}_name`, norm(matches[0].name));",
+                              "    const all = JSON.parse(pm.environment.get(\"md_leave_types\") || \"{}\");",
+                              "    all[ref] = id;",
+                              "    pm.environment.set(\"md_leave_types\", JSON.stringify(all));",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key)).trim();",
+                              "const required = key => {",
+                              "    const value = cell(key);",
+                              "    if (value === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row - run with Test-data/Master-Data/Leave-Types/get-or-create-master-leave-type.csv`);",
+                              "    }",
+                              "    return value;",
+                              "};",
+                              "// flag columns: true / false; blank = not sent (API default false)",
+                              "const flag = key => {",
+                              "    const value = cell(key);",
+                              "    if (value !== \"\" && value !== \"true\" && value !== \"false\") {",
+                              "        throw new Error(`Test data error: ${key} must be true, false or blank, got \"${value}\"`);",
+                              "    }",
+                              "    return value === \"\" ? undefined : value === \"true\";",
+                              "};",
+                              "",
+                              "// md_ref names this record for other tests: {{md_leave_type_<md_ref>_id}}",
+                              "const ref = required(\"md_ref\");",
+                              "if (!/^[a-z0-9_]+$/.test(ref)) {",
+                              "    throw new Error(`Test data error: md_ref \"${ref}\" must use only a-z, 0-9 and _`);",
+                              "}",
+                              "const name = required(\"lt_name\");",
+                              "if (name.length > 50) {",
+                              "    throw new Error(`Test data error: lt_name is longer than 50 characters: ${name}`);",
+                              "}",
+                              "if (cell(\"lt_shortName\").length > 25) {",
+                              "    throw new Error(\"Test data error: lt_shortName is longer than 25 characters\");",
+                              "}",
+                              "const countryId = required(\"lt_operationalCountryId\");",
+                              "if (!/^[0-9]+$/.test(countryId)) {",
+                              "    throw new Error(`Test data error: lt_operationalCountryId must be a number, got \"${countryId}\"`);",
+                              "}",
+                              "",
+                              "// clear values left over from an earlier run, so a failed lookup can't reuse an old id",
+                              "pm.environment.unset(`md_leave_type_${ref}_id`);",
+                              "pm.environment.unset(`md_leave_type_${ref}_name`);",
+                              "pm.environment.unset(`md_leave_type_${ref}_definition`);",
+                              "if (pm.info.iteration === 0) {",
+                              "    pm.environment.unset(\"md_leave_types\");",
+                              "}",
+                              "",
+                              "// undefined values are dropped by JSON.stringify: blank flag cells are not sent",
+                              "const definition = {",
+                              "    name,",
+                              "    short_name: cell(\"lt_shortName\") === \"\" ? null : cell(\"lt_shortName\"),",
+                              "    operational_country_id: countryId,",
+                              "    hour_based: flag(\"lt_hourBased\"),",
+                              "    is_short_term: flag(\"lt_isShortTerm\"),",
+                              "    exclude_in_reports_if_no_entitlement: flag(\"lt_excludeInReports\"),",
+                              "    include_in_bradford_factor_report: flag(\"lt_includeInBradford\"),",
+                              "    employee_nominee_enabled: flag(\"lt_employeeNominee\")",
+                              "};",
+                              "",
+                              "// side effect: read by this request's tests and by MD-008 / MD-009",
+                              "pm.variables.set(\"md_ref\", ref);",
+                              "pm.environment.set(`md_leave_type_${ref}_definition`, JSON.stringify(definition));",
+                              "",
+                              "const ltClientId = pm.environment.get(\"leaveTypeClientID\");",
+                              "const ltClientSecret = pm.environment.get(\"leaveTypeClientSecret\");",
+                              "if (!ltClientId || !ltClientSecret) {",
+                              "    throw new Error(\"Precondition failed: set leaveTypeClientID and leaveTypeClientSecret in the QA environment\");",
+                              "}",
+                              "",
+                              "// Leave types need the leave-type OAuth client (password grant); the env client_credentials user has",
+                              "// no leave_types create permission. This request has \"Disable cookie jar\" on",
+                              "// (protocolProfileBehavior.disableCookies): a session cookie sent with this token gives 401 token_user_not_matched.",
+                              "// All checks run first: an error thrown after pm.sendRequest is queued is swallowed and the request",
+                              "// is still sent, so the token request is the last step of this script. Token refreshed 60s before expiry.",
+                              "const ltTokenExpiry = Number(pm.environment.get(\"leaveTypeTokenExpiresAt\") || 0);",
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\") || Date.now() > ltTokenExpiry - 60000) {",
+                              "    pm.sendRequest({",
+                              "        url: `${pm.environment.get(\"baseURL\")}/oauth/issueToken`,",
+                              "        method: \"POST\",",
+                              "        header: { \"Content-Type\": \"application/json\" },",
+                              "        body: {",
+                              "            mode: \"raw\",",
+                              "            raw: JSON.stringify({",
+                              "                client_id: ltClientId,",
+                              "                client_secret: ltClientSecret,",
+                              "                grant_type: \"password\",",
+                              "                username: pm.environment.get(\"userName\"),",
+                              "                password: pm.environment.get(\"password\")",
+                              "            })",
+                              "        }",
+                              "    }, (err, res) => {",
+                              "        if (err || res.code !== 200) {",
+                              "            // no usable token: the request goes out without one and fails with 401",
+                              "            pm.environment.unset(\"leaveTypeAccessToken\");",
+                              "            pm.environment.unset(\"leaveTypeTokenExpiresAt\");",
+                              "            console.error(\"Leave type token request failed\", err || res.code);",
+                              "            return;",
+                              "        }",
+                              "        const tokenBody = res.json();",
+                              "        // side effect: Bearer token of MD-007 to MD-009 ({{leaveTypeAccessToken}})",
+                              "        pm.environment.set(\"leaveTypeAccessToken\", tokenBody.access_token);",
+                              "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "GET",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "MD-008 create the master leave type of the row when it does not exist",
+                      "event": [
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "// master-data gate: a failed check marks this leaf as failed in md_status, which blocks the rest",
+                              "// of the suite (see the collection pre-request script)",
+                              "const MD_LEAF = \"leave_types\";",
+                              "const mdFail = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    // keep the first failure: it is the cause",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "};",
+                              "const mdTest = (name, fn) => pm.test(name, function () {",
+                              "    try {",
+                              "        fn();",
+                              "    } catch (e) {",
+                              "        mdFail(name);",
+                              "        throw e;",
+                              "    }",
+                              "});",
+                              "",
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const ref = pm.iterationData.get(\"md_ref\");",
+                              "const definition = JSON.parse(pm.environment.get(`md_leave_type_${ref}_definition`) || \"{}\");",
+                              "let response = {};",
+                              "try {",
+                              "    response = pm.response.json() || {};",
+                              "} catch (e) {",
+                              "    // a non-JSON body fails the status test below",
+                              "}",
+                              "const created = response.data || {};",
+                              "",
+                              "mdTest(`Master leave type \"${definition.name}\" is created when it does not exist`, function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(response.success, \"success\").to.eql(true);",
+                              "    pm.expect(norm(created.id), \"created id\").to.match(/^\\d+$/);",
+                              "    pm.expect(norm(created.name), \"name\").to.eql(definition.name);",
+                              "});",
+                              "",
+                              "// side effect: same hand-offs as MD-007, for MD-009 and other tests",
+                              "if (/^\\d+$/.test(norm(created.id))) {",
+                              "    pm.environment.set(`md_leave_type_${ref}_id`, norm(created.id));",
+                              "    pm.environment.set(`md_leave_type_${ref}_name`, norm(created.name));",
+                              "    const all = JSON.parse(pm.environment.get(\"md_leave_types\") || \"{}\");",
+                              "    all[ref] = norm(created.id);",
+                              "    pm.environment.set(\"md_leave_types\", JSON.stringify(all));",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const ref = pm.iterationData.get(\"md_ref\");",
+                              "const definition = pm.environment.get(`md_leave_type_${ref}_definition`);",
+                              "if (!definition) {",
+                              "    throw new Error(`Precondition failed: md_leave_type_${ref}_definition not set by MD-007`);",
+                              "}",
+                              "// found by MD-007: nothing to create, later runs reuse it",
+                              "if (pm.environment.get(`md_leave_type_${ref}_id`)) {",
+                              "    pm.execution.skipRequest();",
+                              "    return;",
+                              "}",
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\")) {",
+                              "    throw new Error(\"Precondition failed: no leave type token - run the folder from MD-007\");",
+                              "}",
+                              "pm.variables.set(\"requestBody\", definition);"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "MD-009 master leave type of the row matches the CSV",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const MD_LEAF = \"leave_types\";",
+                              "const ref = pm.iterationData.get(\"md_ref\");",
+                              "// When MD-007 / MD-008 did not find or create this row's record, its failed check is already in md_status and",
+                              "// this request is not sent: a thrown error would not stop Newman from sending it, and it would then",
+                              "// check another row's record. If MD-007 / MD-008 stopped on a script error (no failed check), record the cause",
+                              "// here, so the leaf cannot end \"ok\".",
+                              "const skipRow = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "    console.error(`${pm.info.requestName}, row ${pm.info.iteration + 1} not sent: ${reason}`);",
+                              "    pm.execution.skipRequest();",
+                              "};",
+                              "if (!pm.environment.get(`md_leave_type_${ref}_id`)) {",
+                              "    skipRow(`md_leave_type_${ref}_id not set by MD-007 or MD-008`);",
+                              "    return;",
+                              "}",
+                              "if (!pm.environment.get(\"leaveTypeAccessToken\")) {",
+                              "    skipRow(\"no leave type token - run the folder from MD-007\");",
+                              "    return;",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "// master-data gate: a failed check marks this leaf as failed in md_status, which blocks the rest",
+                              "// of the suite (see the collection pre-request script)",
+                              "const MD_LEAF = \"leave_types\";",
+                              "const mdFail = reason => {",
+                              "    let status = {};",
+                              "    try {",
+                              "        status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    } catch (e) {",
+                              "        status = {};",
+                              "    }",
+                              "    // keep the first failure: it is the cause",
+                              "    if (!String(status[MD_LEAF] || \"\").startsWith(\"failed\")) {",
+                              "        status[MD_LEAF] = `failed: ${pm.info.requestName}, row ${pm.info.iteration + 1}: ${reason}`;",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "};",
+                              "const mdTest = (name, fn) => pm.test(name, function () {",
+                              "    try {",
+                              "        fn();",
+                              "    } catch (e) {",
+                              "        mdFail(name);",
+                              "        throw e;",
+                              "    }",
+                              "});",
+                              "",
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const ref = pm.iterationData.get(\"md_ref\");",
+                              "const id = norm(pm.environment.get(`md_leave_type_${ref}_id`));",
+                              "const definition = JSON.parse(pm.environment.get(`md_leave_type_${ref}_definition`) || \"{}\");",
+                              "let records = [];",
+                              "try {",
+                              "    records = (pm.response.json() || {}).data || [];",
+                              "} catch (e) {",
+                              "    // a non-JSON body fails the status test below",
+                              "}",
+                              "// the list is the read-back: there is no GET-by-id for leave types in this collection",
+                              "const record = records.find(r => norm(r.id) === id) || {};",
+                              "",
+                              "mdTest(\"Master leave type is listed\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(norm(record.id), `leave type ${id} in the list`).to.eql(id);",
+                              "});",
+                              "",
+                              "mdTest(\"Master leave type matches its CSV row\", function () {",
+                              "    pm.expect(norm(record.name), \"name\").to.eql(definition.name);",
+                              "    pm.expect(record.short_name === undefined ? null : record.short_name, \"short_name\").to.eql(definition.short_name);",
+                              "    pm.expect(norm(record.operational_country_id), \"operational_country_id\").to.eql(definition.operational_country_id);",
+                              "    // blank CSV flags were not sent: the API default is false",
+                              "    [\"hour_based\", \"is_short_term\", \"exclude_in_reports_if_no_entitlement\",",
+                              "        \"include_in_bradford_factor_report\", \"employee_nominee_enabled\"].forEach(field => {",
+                              "        const expected = definition[field] === undefined ? false : definition[field];",
+                              "        pm.expect(record[field], field).to.eql(expected);",
+                              "    });",
+                              "});",
+                              "",
+                              "mdTest(\"Master leave type is active\", function () {",
+                              "    pm.expect(norm(record.deleted), \"deleted\").to.eql(\"0\");",
+                              "});",
+                              "",
+                              "// last row of the run and no check of this leaf failed: its master data is ready",
+                              "if (pm.info.iteration === pm.info.iterationCount - 1) {",
+                              "    const status = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+                              "    if (status[MD_LEAF] === \"running\") {",
+                              "        status[MD_LEAF] = \"ok\";",
+                              "        pm.environment.set(\"md_status\", JSON.stringify(status));",
+                              "    }",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "protocolProfileBehavior": {
+                        "disableCookies": true
+                      },
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "GET",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{leaveTypeAccessToken}}"
+                          }
+                        ],
+                        "url": {
+                          "raw": "{{baseURL}}/api/leaveTypes",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "leaveTypes"
                           ]
                         }
                       },
@@ -45241,7 +45966,6 @@
                           "} catch (e) {",
                           "    leaveList = [];",
                           "}",
-                          "console.log(\"Leave types to delete:\", leaveList);",
                           "",
                           "// nothing was created: an empty list gets 400 \"Select Records to Delete\"",
                           "if (!Array.isArray(leaveList) || leaveList.length === 0) {",
@@ -81030,6 +81754,7 @@
                         {
                           "listen": "prerequest",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "// clear values left over from earlier iterations or runs",
                               "[\"leave_type_dup_id\", \"leave_type_dup_name\", \"leave_type_dup_deleted\", \"leave_type_dup_seeded_name\",",
@@ -81100,13 +81825,13 @@
                               "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
                               "    });",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         },
                         {
                           "listen": "test",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -81138,8 +81863,7 @@
                               "        pm.environment.set(\"leave_type_dup_seeded_name\", norm(seeded.name));",
                               "    }",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         }
                       ],
@@ -81176,6 +81900,7 @@
                         {
                           "listen": "prerequest",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -81198,13 +81923,13 @@
                               "    name,",
                               "    operational_country_id: JSON.parse(cell(\"lt_firstCountryId\"))",
                               "}));"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         },
                         {
                           "listen": "test",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -81229,15 +81954,11 @@
                               "if (norm(responseData.id) !== \"\") {",
                               "    pm.environment.set(\"leave_type_dup_id\", norm(responseData.id));",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         }
                       ],
                       "protocolProfileBehavior": {
-                        "disabledSystemHeaders": {
-                          "content-type": true
-                        },
                         "disableCookies": true
                       },
                       "request": {
@@ -81283,6 +82004,7 @@
                         {
                           "listen": "prerequest",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -81299,13 +82021,13 @@
                               "    throw new Error(\"Precondition failed: leave type not created by LEAVE-002\");",
                               "}",
                               "pm.variables.set(\"requestBody\", JSON.stringify([norm(pm.environment.get(\"leave_type_dup_id\"))]));"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         },
                         {
                           "listen": "test",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -81327,15 +82049,11 @@
                               "if (pm.response.code === 200) {",
                               "    pm.environment.set(\"leave_type_dup_deleted\", \"1\");",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         }
                       ],
                       "protocolProfileBehavior": {
-                        "disabledSystemHeaders": {
-                          "content-type": true
-                        },
                         "disableCookies": true
                       },
                       "request": {
@@ -81381,6 +82099,7 @@
                         {
                           "listen": "prerequest",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -81409,13 +82128,13 @@
                               "    name: names[mode],",
                               "    operational_country_id: JSON.parse(cell(\"lt_secondCountryId\"))",
                               "}));"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         },
                         {
                           "listen": "test",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -81466,15 +82185,11 @@
                               "if (createdId !== \"\") {",
                               "    pm.environment.set(\"leave_type_dup_created_id\", createdId);",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         }
                       ],
                       "protocolProfileBehavior": {
-                        "disabledSystemHeaders": {
-                          "content-type": true
-                        },
                         "disableCookies": true
                       },
                       "request": {
@@ -81520,6 +82235,7 @@
                         {
                           "listen": "prerequest",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "if (!pm.environment.get(\"leaveTypeAccessToken\")) {",
                               "    throw new Error(\"Precondition failed: no leave type token - run the folder from LEAVE-001\");",
@@ -81527,13 +82243,13 @@
                               "if (!pm.environment.get(\"leave_type_dup_sent_name\")) {",
                               "    throw new Error(\"Precondition failed: no duplicate name sent by LEAVE-004\");",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         },
                         {
                           "listen": "test",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -81568,8 +82284,7 @@
                               "        pm.expect(sameName.map(t => norm(t.id)), \"ids\").to.eql([createdId]);",
                               "    });",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         }
                       ],
@@ -81606,6 +82321,7 @@
                         {
                           "listen": "prerequest",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -81627,13 +82343,13 @@
                               "}",
                               "pm.variables.set(\"deleteIds\", JSON.stringify(ids));",
                               "pm.variables.set(\"requestBody\", JSON.stringify(ids));"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         },
                         {
                           "listen": "test",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -81656,15 +82372,11 @@
                               "    [\"leave_type_dup_id\", \"leave_type_dup_name\", \"leave_type_dup_deleted\", \"leave_type_dup_seeded_name\",",
                               "        \"leave_type_dup_sent_name\", \"leave_type_dup_created_id\"].forEach(k => pm.environment.unset(k));",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         }
                       ],
                       "protocolProfileBehavior": {
-                        "disabledSystemHeaders": {
-                          "content-type": true
-                        },
                         "disableCookies": true
                       },
                       "request": {
@@ -81715,6 +82427,7 @@
                         {
                           "listen": "prerequest",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "// clear values left over from earlier iterations or runs",
                               "const NAME_VAR = \"leave_type_invalid_name\";",
@@ -81744,10 +82457,6 @@
                               "    throw new Error(\"Precondition failed: set leaveTypeClientID and leaveTypeClientSecret in the QA environment\");",
                               "}",
                               "",
-                              "// Leave types need the leave-type OAuth client (password grant); the env client_credentials user has",
-                              "// no leave_types permission. Session cookies are not sent: this request has \"Disable cookie jar\" on",
-                              "// (protocolProfileBehavior.disableCookies). A session cookie sent with this token gives 401 token_user_not_matched.",
-                              "// The token request is the last step: an error thrown after pm.sendRequest is queued is swallowed.",
                               "const ltTokenExpiry = Number(pm.environment.get(\"leaveTypeTokenExpiresAt\") || 0);",
                               "if (!pm.environment.get(\"leaveTypeAccessToken\") || Date.now() > ltTokenExpiry - 60000) {",
                               "    pm.sendRequest({",
@@ -81778,13 +82487,13 @@
                               "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
                               "    });",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         },
                         {
                           "listen": "test",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -81825,15 +82534,11 @@
                               "if (createdId !== \"\") {",
                               "    pm.environment.set(\"leave_type_invalid_created_id\", createdId);",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         }
                       ],
                       "protocolProfileBehavior": {
-                        "disabledSystemHeaders": {
-                          "content-type": true
-                        },
                         "disableCookies": true
                       },
                       "request": {
@@ -81943,6 +82648,7 @@
                         {
                           "listen": "prerequest",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -81994,13 +82700,13 @@
                               "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
                               "    });",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         },
                         {
                           "listen": "test",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -82019,15 +82725,11 @@
                               "if (pm.response.code === 200) {",
                               "    pm.environment.unset(\"leave_type_invalid_created_id\");",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         }
                       ],
                       "protocolProfileBehavior": {
-                        "disabledSystemHeaders": {
-                          "content-type": true
-                        },
                         "disableCookies": true
                       },
                       "request": {
@@ -82143,11 +82845,6 @@
                           }
                         }
                       ],
-                      "protocolProfileBehavior": {
-                        "disabledSystemHeaders": {
-                          "content-type": true
-                        }
-                      },
                       "request": {
                         "method": "POST",
                         "header": [
@@ -82248,6 +82945,7 @@
                         {
                           "listen": "prerequest",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -82299,13 +82997,13 @@
                               "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
                               "    });",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         },
                         {
                           "listen": "test",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -82324,15 +83022,11 @@
                               "if (pm.response.code === 200) {",
                               "    pm.environment.unset(\"leave_type_noperm_created_id\");",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         }
                       ],
                       "protocolProfileBehavior": {
-                        "disabledSystemHeaders": {
-                          "content-type": true
-                        },
                         "disableCookies": true
                       },
                       "request": {
@@ -82383,6 +83077,7 @@
                         {
                           "listen": "prerequest",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "// clear values left over from earlier iterations or runs",
                               "pm.environment.unset(\"leave_type_notoken_name\");",
@@ -82408,13 +83103,13 @@
                               "// side effect: consumed by LEAVE-014",
                               "pm.environment.set(\"leave_type_notoken_name\", name);",
                               "pm.variables.set(\"requestBody\", JSON.stringify({ name, operational_country_id: \"1\" }));"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         },
                         {
                           "listen": "test",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -82448,15 +83143,11 @@
                               "if (createdId !== \"\") {",
                               "    pm.environment.set(\"leave_type_notoken_created_id\", createdId);",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         }
                       ],
                       "protocolProfileBehavior": {
-                        "disabledSystemHeaders": {
-                          "content-type": true
-                        },
                         "disableCookies": true
                       },
                       "request": {
@@ -82566,6 +83257,7 @@
                         {
                           "listen": "prerequest",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -82617,13 +83309,13 @@
                               "        pm.environment.set(\"leaveTypeTokenExpiresAt\", Date.now() + tokenBody.expires_in * 1000);",
                               "    });",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         },
                         {
                           "listen": "test",
                           "script": {
+                            "type": "text/javascript",
                             "exec": [
                               "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
                               "const cell = key => norm(pm.iterationData.get(key)).trim();",
@@ -82642,15 +83334,11 @@
                               "if (pm.response.code === 200) {",
                               "    pm.environment.unset(\"leave_type_notoken_created_id\");",
                               "}"
-                            ],
-                            "type": "text/javascript"
+                            ]
                           }
                         }
                       ],
                       "protocolProfileBehavior": {
-                        "disabledSystemHeaders": {
-                          "content-type": true
-                        },
                         "disableCookies": true
                       },
                       "request": {
@@ -82705,7 +83393,7 @@
         "header": [],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"client_id\": \"leave-type\",\n  \"client_secret\": \"ea35aa2b46a9a74f00ebb94b66f056a1\",\n  \"grant_type\": \"password\",\n  \"username\": \"admin\",\n  \"password\": \"admin@OHRM123\"\n}",
+          "raw": "{\n  \"client_id\": \"leave-type\",\n  \"client_secret\": \"c62ae74fb3bae96ce4c23fabd7a01f81\",\n  \"grant_type\": \"password\",\n  \"username\": \"admin\",\n  \"password\": \"admin@OHRM123\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -82765,9 +83453,26 @@
     },
     {
       "name": "New Request",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
       "request": {
-        "method": "GET",
-        "header": [],
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "{{bearer_token_0tzw}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n        \"name\":\"Test\",\n         \"exclude_in_reports_if_no_entitlement\":false,\n         \"include_in_bradford_factor_report\":false,\n         \"operational_country_id\":\"1\",\n         \"employee_nominee_enabled\":false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
         "url": {
           "raw": "{{baseURL}}/api/leaveTypes",
           "host": [
@@ -82797,6 +83502,69 @@
       "listen": "prerequest",
       "script": {
         "exec": [
+          "// ---- master-data gate --------------------------------------------------------------------",
+          "// Master-Data (MD-NNN) must finish cleanly before any other test runs. Each Master-Data leaf records",
+          "// its result in the environment variable md_status ({leaf: \"running\" | \"ok\" | \"failed: ...\"}):",
+          "// it is set to \"running\" here when the leaf's first request starts its first row, to \"failed: ...\"",
+          "// by any failed check in the leaf, and to \"ok\" by the leaf's last request on its last row.",
+          "// When a request other than AUTH-NNN / MD-NNN starts while a leaf is not \"ok\", the run is held:",
+          "// that request is not sent, one \"Master data is ready\" check fails, and every later request of the",
+          "// run (all iterations, MD-NNN included) is skipped without being sent.",
+          "// To run tests without master data on purpose, set the environment variable md_gate to \"off\".",
+          "// const MD_LEAVES = {",
+          "//     \"MD-001\": \"locations\", \"MD-002\": \"locations\",",
+          "//     \"MD-003\": \"job_titles\", \"MD-004\": \"job_titles\",",
+          "//     \"MD-005\": \"subunits\", \"MD-006\": \"subunits\",",
+          "//     \"MD-007\": \"leave_types\", \"MD-008\": \"leave_types\", \"MD-009\": \"leave_types\"",
+          "// };",
+          "// const MD_FIRST_REQUESTS = [\"MD-001\", \"MD-003\", \"MD-005\", \"MD-007\"];",
+          "// const requestName = pm.info.requestName || \"\";",
+          "// const mdId = (requestName.match(/^MD-\\d{3}/) || [\"\"])[0];",
+          "// let mdStatus = {};",
+          "// try {",
+          "//     mdStatus = JSON.parse(pm.environment.get(\"md_status\") || \"{}\");",
+          "// } catch (e) {",
+          "//     mdStatus = {};",
+          "// }",
+          "",
+          "// // ",
+          "// const holdRun = message => {",
+          "//     pm.environment.set(\"md_gate_held_run\", \"1\");",
+          "//     pm.test(\"Master data is ready\", function () {",
+          "//         pm.expect.fail(message);",
+          "//     });",
+          "//     console.error(`${message}. The run is held: no further request is sent.`);",
+          "//     pm.execution.setNextRequest(null);",
+          "//     pm.execution.skipRequest();",
+          "// };",
+          "// if (pm.info.iteration === 0 && pm.environment.get(\"md_gate_held_run\")) {",
+          "//     pm.environment.unset(\"md_gate_held_run\");",
+          "// }",
+          "",
+          "// if (String(pm.environment.get(\"md_gate\") || \"\").toLowerCase() === \"off\") {",
+          "//     // gate switched off on purpose: run without checking master data",
+          "// } else if (pm.environment.get(\"md_gate_held_run\")) {",
+          "//     // a later iteration of a held run: send nothing, fail nothing again",
+          "//     pm.execution.setNextRequest(null);",
+          "//     pm.execution.skipRequest();",
+          "//     return;",
+          "// } else if (mdId !== \"\") {",
+          "//     if (MD_LEAVES[mdId] && MD_FIRST_REQUESTS.includes(mdId) && pm.info.iteration === 0) {",
+          "//         // side effect: a new run of this leaf; it stays \"running\" (= not ready) unless it ends cleanly",
+          "//         mdStatus[MD_LEAVES[mdId]] = \"running\";",
+          "//         pm.environment.set(\"md_status\", JSON.stringify(mdStatus));",
+          "//     }",
+          "// } else if (!/^AUTH-/.test(requestName)) {",
+          "//     const notReady = [...new Set(Object.values(MD_LEAVES))]",
+          "//         .filter(leaf => mdStatus[leaf] !== \"ok\")",
+          "//         .map(leaf => `${leaf}: ${mdStatus[leaf] || \"not run\"}`);",
+          "//     if (notReady.length > 0) {",
+          "//         holdRun(`Master data is not ready, run the Master-Data folders first (${notReady.join(\"; \")})`);",
+          "//         return;",
+          "//     }",
+          "// }",
+          "// ---- end of master-data gate -------------------------------------------------------------",
+          "",
           "const expiry = Number(pm.environment.get(\"tokenExpiresAt\") || 0);",
           "const token  = pm.environment.get(\"accessToken\");",
           "",
@@ -83166,6 +83934,14 @@
     {
       "key": "leaveTypeList",
       "value": "[]"
+    },
+    {
+      "key": "bearer_token_0hgr",
+      "secret": true
+    },
+    {
+      "key": "bearer_token_0tzw",
+      "secret": true
     }
   ]
 }
