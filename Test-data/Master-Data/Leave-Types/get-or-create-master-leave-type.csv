@@ -1,0 +1,4 @@
+"md_ref","lt_name","lt_shortName","lt_operationalCountryId","lt_hourBased","lt_isShortTerm","lt_excludeInReports","lt_includeInBradford","lt_employeeNominee"
+"annual","Master Data Annual Leave","MD-AL","1","false","false","false","true","true"
+"sick","Master Data Sick Leave","MD-SL","2","false","true","true","true","false"
+"casual_hourly","Master Data Casual Leave Hourly","","3","true","false","false","false","false"
