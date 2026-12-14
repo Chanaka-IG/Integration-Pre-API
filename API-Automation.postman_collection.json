@@ -46059,14 +46059,58 @@
               "name": "Entitlements",
               "item": [
                 {
-                  "name": "add-leave-entitlement",
+                  "name": "add employee for the entitlements",
                   "event": [
                     {
                       "listen": "prerequest",
                       "script": {
                         "type": "text/javascript",
                         "exec": [
-                          "const hmexistingforCandidate = pm.environment.get(\"employee_for_entitlements\");\n\nif (pm.info.iteration > 0 ){\n        pm.execution.skipRequest();\n}\n\nelse {\n    if (hmexistingforCandidate){\n        pm.sendRequest({\n            url : `${pm.environment.get(\"baseURL\")}/api/employees/${hmexistingforCandidate}/termination-record`,\n            method: \"POST\",\n            header : { \"Content-Type\": \"application/json\", \"Authorization\": `Bearer ${pm.environment.get(\"accessToken\")}` },\n            body: { mode : \"raw\", raw : JSON.stringify({\n                date : pm.iterationData.get (\"terminationDate\"),\n                flaged : String(pm.iterationData.get (\"flagValue\")),\n                note : String(pm.iterationData.get (\"terminationNote\")),\n                reason : String(pm.iterationData.get (\"terminationReason\")),\n                time : pm.iterationData.get (\"time\"),\n                timezone : pm.iterationData.get (\"timezone\"),\n            })}\n        }, (err,res) => {\n\n            pm.test(\"Termination API - no request error\", function () {\n                pm.expect(err).to.equal(null);\n            });\n\n            if (err) {\n                console.error(\"Termination request error:\", err);\n                return;\n            }\n\n            pm.test (\"Validate the success response upon termination\", function () {\n                pm.expect(res.code).to.be.oneOf([200,201,204]);\n            })\n        })\n    }\n\n\n    pm.variables.set(\"employeeId\", `VACHM-${Date.now().toString().slice(-6)}`);\n}"
+                          "const empForEntitlements = pm.environment.get(\"employee_entitlement\");",
+                          "let data;",
+                          "if (pm.info.iteration > 0 ){",
+                          "        pm.execution.skipRequest();",
+                          "}",
+                          "else {",
+                          "    if (empForEntitlements){",
+                          "",
+                          "        let date = pm.iterationData.get(\"terminationDate\") === '{TODAY}' ? new Date().toISOString().split('T')[0] : pm.iterationData.get (\"terminationDate\");",
+                          "",
+                          "        pm.sendRequest({",
+                          "            url : `${pm.environment.get(\"baseURL\")}/api/employees/${empForEntitlements}/termination-record`,",
+                          "            method: \"POST\",",
+                          "            header : { \"Content-Type\": \"application/json\", \"Authorization\": `Bearer ${pm.environment.get(\"accessToken\")}` },",
+                          "            body: { mode : \"raw\", raw : JSON.stringify({",
+                          "                date,",
+                          "                flaged : String(pm.iterationData.get (\"flagValue\")),",
+                          "                note : String(pm.iterationData.get (\"terminationNote\")),",
+                          "                reason : String(pm.iterationData.get (\"terminationReason\")),",
+                          "                time : pm.iterationData.get (\"time\"),",
+                          "                timezone : pm.iterationData.get (\"timezone\"),",
+                          "            })}",
+                          "        }, (err,res) => {",
+                          "",
+                          "            pm.test(\"Termination API - no request error\", function () {",
+                          "                pm.expect(err).to.equal(null);",
+                          "            });",
+                          "",
+                          "            if (err) {",
+                          "                console.error(\"Termination request error:\", err);",
+                          "                return;",
+                          "            }",
+                          "",
+                          "            pm.test (\"Validate the success response upon termination\", function () {",
+                          "                pm.expect(res.code).to.be.oneOf([200,201,204]);",
+                          "            })",
+                          "        })",
+                          "    }",
+                          "",
+                          "    // clear the hand-offs of an earlier run, so RECRUITMENT-057 creates a new vacancy for the new hiring manager",
+                          "    [\"vacancy_hm_emp_number_candi\", \"vacancy_id_For_candi\", \"vacancy_expected\", \"vacancy_fixture_for_candi\", \"candidate_ids\"].forEach(key => pm.environment.unset(key))",
+                          "",
+                          "    pm.variables.set(\"employeePath\", \"\");",
+                          "    pm.variables.set(\"employeeId\", `VACHM-${Date.now().toString().slice(-6)}`);",
+                          "}"
                         ]
                       }
                     },
@@ -46075,7 +46119,110 @@
                       "script": {
                         "type": "text/javascript",
                         "exec": [
-                          "const responseData = (pm.response.json().data) || {};\n\n    if (pm.request.method == \"GET\"){\n        pm.test(\"Hisirng manager is still active\", function () {\n            pm.response.to.have.status(200);\n            pm.expect(String(responseData.empNumber), \"Employee number should be present\").to.eql(String(pm.environment.get(\"vacancy_hm_emp_number_candi\")));\n            pm.expect(responseData.termination_id, \"termination_id\").to.be.null;\n        })\n    }\n\n    else {\n\n        pm.test(\"Validate the response code\", function () {\n            pm.response.to.have.status(201);\n        })\n\n        pm.test (\"Employee number exist\", function () {\n            pm.expect(String(responseData.empNumber || \"\"), \"Employee number\").to.match(/^[0-9]+$/);\n        })\n\n        pm.environment.set(\"employee_for_entitlements\", String(responseData.empNumber));\n\n\n    }\n"
+                          "const responseData = (pm.response.json() || {}).data || {};",
+                          "",
+                          "if (pm.request.method == \"GET\"){",
+                          "    pm.test(\"Hisirng manager is still active\", function () {",
+                          "        pm.response.to.have.status(200);",
+                          "        pm.expect(String(responseData.empNumber), \"Employee number should be present\").to.eql(String(pm.environment.get(\"vacancy_hm_emp_number_candi\")));",
+                          "        pm.expect(responseData.termination_id, \"termination_id\").to.be.null;",
+                          "    })",
+                          "}",
+                          "else {",
+                          "    pm.test(\"Employee created successfully\", function () {",
+                          "        pm.response.to.have.status(201);",
+                          "    })",
+                          "    pm.test (\"Employee number exist\", function () {",
+                          "        pm.expect(String(responseData.empNumber || \"\"), \"Employee number\").to.match(/^[0-9]+$/);",
+                          "    })",
+                          "",
+                          "    if (responseData.empNumber){",
+                          "        pm.environment.set(\"employee_entitlement\", String(responseData.empNumber));",
+                          "    }",
+                          "}",
+                          "",
+                          ""
+                        ]
+                      }
+                    }
+                  ],
+                  "request": {
+                    "method": "POST",
+                    "header": [],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n    \"firstName\": \"{{firstName}}\",\n    \"middleName\": \"{{middleName}}\",\n    \"lastName\": \"{{lastName}}\",\n    \"employeeId\": \"{{employeeId}}\",\n    \"locationId\": \"{{locationId}}\",\n    \"joinedDate\": \"{{joinedDate}}\",\n    \"chkLogin\": {{chkLogin}},\n    \"autoGenerateEmployeeId\": {{autoGenerateEmployeeId}}\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseURL}}/api/employees",
+                      "host": [
+                        "{{baseURL}}"
+                      ],
+                      "path": [
+                        "api",
+                        "employees"
+                      ]
+                    }
+                  },
+                  "response": []
+                },
+                {
+                  "name": "add-leave-entitlement",
+                  "event": [
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "const empForEntitlement = pm.environment.get(\"employee_entitlement\");",
+                          "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                          "const cell = key => norm(pm.iterationData.get(key));",
+                          "//validate required fields are not empty",
+                          "[\"scenario\",\"ent_leaveType\",\"ent_entitlementAmount\"].forEach(key => {",
+                          "    if (!cell(key)) {",
+                          "        throw new Error(`Required field ${key} is missing or empty`);",
+                          "    }",
+                          "})",
+                          "",
+                          "if (!empForEntitlement){",
+                          "    throw new Error ('Employee number has not been set')",
+                          "}",
+                          "",
+                          "const today = new Date();",
+                          "const yearStartDate = `${today.getFullYear()}-01-01`;",
+                          "const yearEndDate = `${today.getFullYear()}-12-31`;",
+                          "",
+                          "",
+                          "let req = JSON.stringify({",
+                          "\"employeeId\": empForEntitlement,",
+                          "    \"leaveType\": cell(\"ent_leaveType\"),",
+                          "    \"entitlementAmount\": cell(\"ent_entitlementAmount\"),",
+                          "    \"comment\": cell(\"ent_comment\"),",
+                          "    \"date\": {",
+                          "            \"from\": yearStartDate,",
+                          "            \"to\": yearEndDate",
+                          "        }",
+                          "})",
+                          "",
+                          "pm.variables.set(\"request\", JSON.stringify(req));"
+                        ]
+                      }
+                    },
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "const responseData = (pm.response.json().data) || {};",
+                          "",
+                          "pm.test(\"Check if the response status code is 201\", function () {",
+                          "    pm.response.to.have.status(201);",
+                          "})"
                         ]
                       }
                     }
@@ -83457,16 +83604,19 @@
         "disableCookies": true
       },
       "request": {
+        "auth": {
+          "type": "noauth"
+        },
         "method": "POST",
         "header": [
           {
             "key": "Authorization",
-            "value": "{{bearer_token_0tzw}}"
+            "value": "{{bearer_token_1bd9}}"
           }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n        \"name\":\"Test\",\n         \"exclude_in_reports_if_no_entitlement\":false,\n         \"include_in_bradford_factor_report\":false,\n         \"operational_country_id\":\"1\",\n         \"employee_nominee_enabled\":false\n}",
+          "raw": "{\n    \"employeeId\": \"68\",\n    \"leaveType\": \"199\",\n    \"entitlementAmount\": \"5\",\n    \"comment\": \"Annual entitlement\",\n    \"date\": {\n        \"from\": \"2026-01-01\",\n        \"to\": \"2026-12-31\"\n    }\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -83474,13 +83624,14 @@
           }
         },
         "url": {
-          "raw": "{{baseURL}}/api/leaveTypes",
+          "raw": "{{baseURL}}/api/leave/entitlements",
           "host": [
             "{{baseURL}}"
           ],
           "path": [
             "api",
-            "leaveTypes"
+            "leave",
+            "entitlements"
           ]
         }
       },
@@ -83941,6 +84092,22 @@
     },
     {
       "key": "bearer_token_0tzw",
+      "secret": true
+    },
+    {
+      "key": "bearer_token_06ba",
+      "secret": true
+    },
+    {
+      "key": "bearer_token_0kl5",
+      "secret": true
+    },
+    {
+      "key": "bearer_token_0sdc",
+      "secret": true
+    },
+    {
+      "key": "bearer_token_1bd9",
       "secret": true
     }
   ]
