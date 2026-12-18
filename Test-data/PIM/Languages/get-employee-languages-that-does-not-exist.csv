@@ -1,0 +1,3 @@
+"scenario","lang_empNumber","lang_expectedStatus","lang_expectedText"
+"unknown employee number","999999999",404,"Not Found"
+"employee number with 20 digits","99999999999999999999",404,"Not Found"

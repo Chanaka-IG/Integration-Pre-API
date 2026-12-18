@@ -1,0 +1,8 @@
+"scenario","lang_empNumber","lang_query","lang_expectedStatus","lang_expectedTitle","lang_expectedDetails","lang_expectedText","firstName","middleName","lastName","locationId","joinedDate","chkLogin","autoGenerateEmployeeId","lang_fixtureRecord","terminationDate","flagValue","terminationNote","terminationReason","time","timezone"
+"limit is not supported","{EMP}","limit=1",400,"Invalid data","Must not have keys `{ ""limit"" }`",,"Lang",,"Invalid",2,"2024-06-20","false","false","{""langId"": ""1"", ""fluency"": ""2"", ""competency"": ""3"", ""comments"": ""Invalid parameters fixture""}","{TODAY}",1,"PIM API test teardown",1,"00:00","UTC"
+"offset is not supported","{EMP}","offset=1",400,"Invalid data","Must not have keys `{ ""offset"" }`",,,,,,,,,,,,,,,
+"langId filter is not supported","{EMP}","langId=1",400,"Invalid data","Must not have keys `{ ""langId"" }`",,,,,,,,,,,,,,,
+"sorting is not supported","{EMP}","sortField=name&sortOrder=DESC",400,"Invalid data","Must not have keys `{ ""sortField"", ""sortOrder"" }`",,,,,,,,,,,,,,,
+"employee number is zero","0",,400,"Invalid data","emp_number must not be empty||emp_number must be positive",,,,,,,,,,,,,,,
+"employee number is not numeric","abc",,400,,,"unsupported resource request",,,,,,,,,,,,,,
+"employee number is negative","-1",,400,,,"unsupported resource request",,,,,,,,,,,,,,

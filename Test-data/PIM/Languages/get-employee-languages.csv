@@ -1,0 +1,10 @@
+"scenario","lang_action","lang_langId","lang_fluency","lang_competency","lang_comments","lang_languageName","lang_successMessage","lang_expectedOrder","firstName","middleName","lastName","otherLastName","locationId","joinedDate","chkLogin","autoGenerateEmployeeId","lang_otherRecord","lang_otherLanguageName","terminationDate","flagValue","terminationNote","terminationReason","time","timezone"
+"first record: Spanish writing, good","add","2","1","3","Spanish writing","Spanish","Successfully Saved","2/1","Lang",,"Records","Lang Other",2,"2024-06-20","false","false","{""langId"": ""2"", ""fluency"": ""2"", ""competency"": ""2"", ""comments"": ""Other employee record""}","Spanish","{TODAY}",1,"PIM API test teardown",1,"00:00","UTC"
+"English speaking, mother tongue, sorts before Spanish","add","1","2","4","English speaking","English","Successfully Saved","1/2,2/1",,,,,,,,,,,,,,,,
+"English writing, poor, without comments (null)","add","1","1","1","{OMIT}","English","Successfully Saved","1/1,1/2,2/1",,,,,,,,,,,,,,,,
+"Maori reading, basic, unicode and HTML-like comments","add","6","3","2","Māori <b>&""quote""</b> it's","Māori","Successfully Saved","1/1,1/2,6/3,2/1",,,,,,,,,,,,,,,,
+"German speaking, good, 100-character comments","add","9","2","3","German speaking note that is exactly one hundred characters long, the maximum the API stores........","German","Successfully Saved","1/1,1/2,9/2,6/3,2/1",,,,,,,,,,,,,,,,
+"Japanese reading, mother tongue, empty comments","add","3","3","4","{EMPTY}","Japanese","Successfully Saved","1/1,1/2,9/2,3/3,6/3,2/1",,,,,,,,,,,,,,,,
+"Japanese writing, basic, comments with outer spaces","add","3","1","2","  padded comment  ","Japanese","Successfully Saved","1/1,1/2,9/2,3/1,3/3,6/3,2/1",,,,,,,,,,,,,,,,
+"English writing updated to good with comments","update","1","1","3","Updated writing",,,"1/1,1/2,9/2,3/1,3/3,6/3,2/1",,,,,,,,,,,,,,,,
+"Maori reading deleted","delete","6","3",,,,,"1/1,1/2,9/2,3/1,3/3,2/1",,,,,,,,,,,,,,,,
