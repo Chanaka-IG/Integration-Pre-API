@@ -1,0 +1,4 @@
+"scenario","sal_empNumber","authorizationHeader","expectedStatus","expectedError","expectedErrorDescription"
+"no Authorization header","999999999",,401,,
+"invalid bearer token","999999999","Bearer invalid-token-for-api-test",401,"invalid_token","The access token provided is invalid"
+"malformed authorization header","999999999","Basic abc",401,"invalid_request","Malformed auth header"
