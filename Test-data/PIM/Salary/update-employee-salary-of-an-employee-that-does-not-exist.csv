@@ -1,0 +1,3 @@
+"scenario","sal_empNumber","sal_body","sal_expectedStatus","sal_expectedText"
+"unknown employee number","999999999","{""currency_id"": ""USD"", ""event_id"": 10, ""effective_date"": ""2025-06-01"", ""comment"": ""Salary PATCH invalid data"", ""components"": [{""id"": 1, ""is_active"": 1, ""value"": ""50000.00""}]}",404,"Employee Not Found"
+"employee number with 20 digits","99999999999999999999","{""currency_id"": ""USD"", ""event_id"": 10, ""effective_date"": ""2025-06-01"", ""comment"": ""Salary PATCH invalid data"", ""components"": [{""id"": 1, ""is_active"": 1, ""value"": ""50000.00""}]}",404,"Employee Not Found"
