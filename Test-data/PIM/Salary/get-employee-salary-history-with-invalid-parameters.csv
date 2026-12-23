@@ -1,0 +1,11 @@
+"scenario","sal_empNumber","sal_pathSuffix","sal_query","sal_expectedStatus","sal_expectedTitle","sal_expectedDetails","sal_expectedText","firstName","middleName","lastName","locationId","joinedDate","chkLogin","autoGenerateEmployeeId","sal_fixtureRecord","terminationDate","flagValue","terminationNote","terminationReason","time","timezone"
+"employee number is zero","0",,,400,"Invalid data","emp_number must not be empty||emp_number must be positive",,"Salary",,"History Invalid",2,"2024-06-20","false","false","{""currency_id"": ""USD"", ""event_id"": 10, ""effective_date"": ""2025-01-01"", ""comment"": ""Salary history invalid parameters fixture"", ""components"": [{""id"": 1, ""is_active"": 1, ""value"": ""50000.00""}]}","{TODAY}",1,"PIM API test teardown",1,"00:00","UTC"
+"negative employee number","-1",,,400,,,"unsupported resource request",,,,,,,,,,,,,,
+"non-numeric employee number","abc",,,400,,,"unsupported resource request",,,,,,,,,,,,,,
+"decimal employee number","1.5",,,400,,,"unsupported resource request",,,,,,,,,,,,,,
+"trailing slash after history","{EMP}","/",,400,,,"unsupported resource request",,,,,,,,,,,,,,
+"compatibility flag is not a boolean","{EMP}",,"exclude_compensation_v1_compatibility=abc",400,"Invalid data","exclude_compensation_v1_compatibility must be a boolean value",,,,,,,,,,,,,,,
+"limit is not supported","{EMP}",,"limit=1",400,"Invalid data","Must not have keys `{ ""limit"" }`",,,,,,,,,,,,,,,
+"offset is not supported","{EMP}",,"offset=1",400,"Invalid data","Must not have keys `{ ""offset"" }`",,,,,,,,,,,,,,,
+"sortField is not supported","{EMP}",,"sortField=effective_date",400,"Invalid data","Must not have keys `{ ""sortField"" }`",,,,,,,,,,,,,,,
+"unknown query parameter","{EMP}",,"foo=bar",400,"Invalid data","Must not have keys `{ ""foo"" }`",,,,,,,,,,,,,,,
