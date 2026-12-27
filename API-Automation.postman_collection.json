@@ -55166,6 +55166,1162 @@
                   ]
                 }
               ]
+            },
+            {
+              "name": "Attendance-Pay-Hours-Report",
+              "item": [
+                {
+                  "name": "get-attendance-pay-hours-report",
+                  "item": [
+                    {
+                      "name": "ATTENDANCE-092 get the pay hours report with the default filters",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "// the fixtures serve every row, so they are created in the first iteration only",
+                              "if (pm.info.iteration > 0) {",
+                              "    pm.execution.skipRequest();",
+                              "} else {",
+                              "    // the default report and the filter ids are read once; clear values left over from an earlier run",
+                              "    pm.environment.unset(FX);",
+                              "    required([\"aphr_policy\", \"aphr_period\"]);",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "// ids of the report filters, looked up by the names in the CSV: {policy}, {period}, {otherPeriod}, {subUnit}...",
+                              "const LOOKUPS = [[\"policy\", \"pay_policy\"], [\"period\", \"period\"], [\"otherPeriod\", \"period\"], [\"subUnit\", \"sub_unit\"],",
+                              "    [\"jobTitle\", \"job_title\"], [\"employmentStatus\", \"employment_status\"], [\"location\", \"location\"], [\"otherLocation\", \"location\"]]",
+                              "    .filter(l => cell(`aphr_${l[0]}`) !== \"\");",
+                              "const lookup = (reportId, f, done) => {",
+                              "    f.ids = {};",
+                              "    f.missing = [];",
+                              "    const next = index => {",
+                              "        if (index >= LOOKUPS.length) {",
+                              "            done();",
+                              "            return;",
+                              "        }",
+                              "        const [ref, filter] = LOOKUPS[index];",
+                              "        const parent = filter === \"period\" ? `?filter[pay_policy]=${f.ids.policy}` : \"\";",
+                              "        api(\"GET\", `/api/reports/${reportId}/filter/${filter}${parent}`, undefined, function (err, res) {",
+                              "            const list = (jsonOf(res) || {}).data || {};",
+                              "            const choices = list.sortedChoices || (Array.isArray(list.choices) ? list.choices : []); // sub units have no sortedChoices",
+                              "            const found = choices.find(c => norm(c.label).trim() === cell(`aphr_${ref}`));",
+                              "            if (err || !found) {",
+                              "                f.missing.push(`${filter} \"${cell(`aphr_${ref}`)}\"`);",
+                              "            } else {",
+                              "                f.ids[ref] = norm(found.value);",
+                              "            }",
+                              "            next(index + 1);",
+                              "        });",
+                              "    };",
+                              "    next(0);",
+                              "};",
+                              "const resBody = jsonOf(pm.response) || {};",
+                              "const meta = resBody.meta || {};",
+                              "const used = meta.filterValues || {};",
+                              "",
+                              "pm.test(\"Pay hours report is returned without any filter\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "    pm.expect(norm(meta.uniqueName), \"meta.uniqueName\").to.eql(\"Attendance_Pay_Hours_Report\");",
+                              "});",
+                              "",
+                              "pm.test(\"Response matches the attendance pay hours report schema\", function () {",
+                              "    const raw = pm.collectionVariables.get(\"attendancePayHoursReportSchema\");",
+                              "    pm.expect(raw, \"attendancePayHoursReportSchema fixture is missing\").to.be.a(\"string\").and.not.empty;",
+                              "    pm.response.to.have.jsonSchema(JSON.parse(raw));",
+                              "});",
+                              "",
+                              "pm.test(\"Default filters are applied\", function () {",
+                              "    pm.expect(norm(used.include), \"filterValues.include\").to.eql(cell(\"aphr_defaultInclude\"));",
+                              "    pm.expect(norm(used.data_format), \"filterValues.data_format\").to.eql(cell(\"aphr_defaultFormat\"));",
+                              "    pm.expect(norm(used.pay_policy), \"filterValues.pay_policy\").to.match(/^[0-9]+$/);",
+                              "    pm.expect(norm(used.period), \"filterValues.period\").to.match(/^[0-9]+$/);",
+                              "    pm.expect(used.show_leave_type_breakdown, \"filterValues.show_leave_type_breakdown\").to.eql(false);",
+                              "    pm.expect(used.show_employee_break_time, \"filterValues.show_employee_break_time\").to.eql(false);",
+                              "});",
+                              "",
+                              "const f = { emps: {}, empIds: {}, names: {}, recs: [] };",
+                              "lookup(norm(meta.id), f, function () {",
+                              "    saveFixtures(f);",
+                              "    pm.test(\"Filter values of the test data exist on this environment\", function () {",
+                              "        pm.expect(f.missing, \"filter values not found\").to.eql([]);",
+                              "    });",
+                              "});"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/reports/Attendance_Pay_Hours_Report",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "reports",
+                            "Attendance_Pay_Hours_Report"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "ATTENDANCE-093 add the employees for the pay hours report",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "const employee = (ref, f) => ({",
+                              "    firstName: cell(\"firstName\"),",
+                              "    middleName: \"\",",
+                              "    lastName: `${cell(\"lastName\")}${ref}${f.stamp}`,",
+                              "    employeeId: `${cell(\"employeeIdPrefix\")}${ref}${f.stamp}`,",
+                              "    locationId: Number(f.ids.location),",
+                              "    joinedDate: cell(\"joinedDate\")",
+                              "});",
+                              "// the fixtures serve every row, so they are created in the first iteration only",
+                              "if (pm.info.iteration > 0) {",
+                              "    pm.execution.skipRequest();",
+                              "} else {",
+                              "    const f = fixtures();",
+                              "    if (!f.ids || f.missing.length > 0) {",
+                              "        throw new Error(`Precondition failed: ${FX} (filter ids) not set by ATTENDANCE-092`);",
+                              "    }",
+                              "    required([\"firstName\", \"lastName\", \"employeeIdPrefix\", \"joinedDate\", \"aphr_periodEnd\", \"aphr_location\", \"terminationReason\", \"time\", \"timezone\"]);",
+                              "    f.stamp = Date.now().toString().slice(-6);",
+                              "    saveFixtures(f);",
+                              "    pm.variables.set(\"requestBody\", JSON.stringify(employee(\"A\", f)));",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "const employee = (ref, f) => ({",
+                              "    firstName: cell(\"firstName\"),",
+                              "    middleName: \"\",",
+                              "    lastName: `${cell(\"lastName\")}${ref}${f.stamp}`,",
+                              "    employeeId: `${cell(\"employeeIdPrefix\")}${ref}${f.stamp}`,",
+                              "    locationId: Number(f.ids.location),",
+                              "    joinedDate: cell(\"joinedDate\")",
+                              "});",
+                              "const termination = date => ({",
+                              "    date: date === \"{TODAY}\" ? new Date().toISOString().slice(0, 10) : date,",
+                              "    reason: cell(\"terminationReason\"),",
+                              "    note: cell(\"terminationNote\"),",
+                              "    flaged: cell(\"flagValue\"),",
+                              "    time: cell(\"time\"),",
+                              "    timezone: cell(\"timezone\")",
+                              "});",
+                              "const f = fixtures();",
+                              "const remember = (ref, data) => {",
+                              "    f.emps[ref] = norm(data.empNumber);",
+                              "    f.empIds[ref] = norm(data.employeeId);",
+                              "    f.names[ref] = `${norm(data.firstName)} ${norm(data.lastName)}`;",
+                              "    saveFixtures(f);",
+                              "};",
+                              "const step = (title, expectedStatus, err, res) => {",
+                              "    pm.test(title, function () {",
+                              "        pm.expect(err, \"request error\").to.be.null;",
+                              "        pm.expect(res.code, \"status\").to.eql(expectedStatus);",
+                              "    });",
+                              "    return !err && res.code === expectedStatus;",
+                              "};",
+                              "",
+                              "pm.test(\"Employee A for the pay hours report is created\", function () {",
+                              "    pm.response.to.have.status(201);",
+                              "});",
+                              "remember(\"A\", (jsonOf(pm.response) || {}).data || {});",
+                              "",
+                              "// B reports to A. Both are terminated on the last day of the pay period BEFORE a pay policy is assigned:",
+                              "// assigning one to an active employee would add a shared pay period for every month up to today",
+                              "if (f.emps.A) {",
+                              "    api(\"POST\", \"/api/employees\", employee(\"B\", f), function (err, res) {",
+                              "        if (!step(\"Employee B for the pay hours report is created\", 201, err, res)) {",
+                              "            return;",
+                              "        }",
+                              "        remember(\"B\", (jsonOf(res) || {}).data || {});",
+                              "        api(\"POST\", `/api/employees/${f.emps.B}/supervisors`, { supervisorId: Number(f.emps.A), reportingMethodId: 1 }, function (err2, res2) {",
+                              "            step(\"Employee A is the supervisor of employee B\", 201, err2, res2);",
+                              "            const terminateNext = refs => {",
+                              "                if (refs.length === 0) {",
+                              "                    return;",
+                              "                }",
+                              "                api(\"POST\", `/api/employees/${f.emps[refs[0]]}/termination-record`, termination(cell(\"aphr_periodEnd\")), function (err3, res3) {",
+                              "                    if (step(`Employee ${refs[0]} is terminated at the end of the pay period`, 201, err3, res3)) {",
+                              "                        f.terminated = (f.terminated || []).concat(refs[0]);",
+                              "                        saveFixtures(f);",
+                              "                    }",
+                              "                    terminateNext(refs.slice(1));",
+                              "                });",
+                              "            };",
+                              "            terminateNext([\"A\", \"B\"]);",
+                              "        });",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/employees",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "employees"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "ATTENDANCE-094 assign the pay policy to the employees for one pay period",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "const jobOf = (ref, f) => Object.assign({ effective_date: cell(\"joinedDate\"), pay_policy_id: f.ids.policy },",
+                              "    ref === \"B\" ? { subunit_id: f.ids.subUnit, job_title_id: f.ids.jobTitle, employment_status_id: f.ids.employmentStatus } : {});",
+                              "// the fixtures serve every row, so they are created in the first iteration only",
+                              "if (pm.info.iteration > 0) {",
+                              "    pm.execution.skipRequest();",
+                              "} else {",
+                              "    const f = fixtures();",
+                              "    if (!f.terminated || f.terminated.length !== 2) {",
+                              "        throw new Error(`Precondition failed: ${FX} (employees terminated at the end of the pay period) not set by ATTENDANCE-093`);",
+                              "    }",
+                              "    required([\"aphr_policyClearedOn\", \"aphr_subUnit\", \"aphr_jobTitle\", \"aphr_employmentStatus\"]);",
+                              "    pm.variables.set(\"aphrEmp\", f.emps.A);",
+                              "    pm.variables.set(\"requestBody\", JSON.stringify(jobOf(\"A\", f)));",
+                              "    // the shared pay periods must be the same after the assignment",
+                              "    api(\"GET\", \"/api/attendance-sheet-periods\", undefined, function (err, res) {",
+                              "        pm.variables.set(\"aphrPeriods\", JSON.stringify(((jsonOf(res) || {}).data || []).map(p => norm(p.id)).sort()));",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "const jobOf = (ref, f) => Object.assign({ effective_date: cell(\"joinedDate\"), pay_policy_id: f.ids.policy },",
+                              "    ref === \"B\" ? { subunit_id: f.ids.subUnit, job_title_id: f.ids.jobTitle, employment_status_id: f.ids.employmentStatus } : {});",
+                              "const f = fixtures();",
+                              "const ok = (title, expectedStatus, err, res) => {",
+                              "    pm.test(title, function () {",
+                              "        pm.expect(err, \"request error\").to.be.null;",
+                              "        pm.expect(res.code, \"status\").to.eql(expectedStatus);",
+                              "    });",
+                              "    return !err && res.code === expectedStatus;",
+                              "};",
+                              "",
+                              "pm.test(\"Pay policy is assigned to employee A\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "});",
+                              "",
+                              "const checkPeriods = () => api(\"GET\", \"/api/attendance-sheet-periods\", undefined, function (err, res) {",
+                              "    pm.test(\"No shared pay period is added by the assignment\", function () {",
+                              "        pm.expect(err, \"request error\").to.be.null;",
+                              "        pm.expect(((jsonOf(res) || {}).data || []).map(p => norm(p.id)).sort(), \"pay period ids\")",
+                              "            .to.eql(JSON.parse(pm.variables.get(\"aphrPeriods\") || \"[]\"));",
+                              "    });",
+                              "});",
+                              "api(\"PATCH\", `/api/employees/${f.emps.B}/job`, jobOf(\"B\", f), function (err, res) {",
+                              "    ok(\"Pay policy and job details are assigned to employee B\", 200, err, res);",
+                              "    // A becomes active again only after its policy is cleared, otherwise pay periods up to today would be added",
+                              "    api(\"PATCH\", `/api/employees/${f.emps.A}/job`, { effective_date: cell(\"aphr_policyClearedOn\"), pay_policy_id: null }, function (err2, res2) {",
+                              "        if (!ok(\"Pay policy of employee A ends within the pay period\", 200, err2, res2)) {",
+                              "            return;",
+                              "        }",
+                              "        api(\"GET\", `/api/employees/${f.emps.A}/job/history`, undefined, function (err3, res3) {",
+                              "            const record = ((jsonOf(res3) || {}).data || []).find(r => norm(r.event_name) === \"Employment Terminated\") || {};",
+                              "            api(\"DELETE\", `/api/employees/${f.emps.A}/job/history`, { data: [Number(record.id)] }, function (err4, res4) {",
+                              "                if (ok(\"Termination of employee A is reverted, so A is a current employee\", 204, err4, res4)) {",
+                              "                    const done = fixtures();",
+                              "                    done.terminated = [\"B\"];",
+                              "                    done.assigned = true;",
+                              "                    saveFixtures(done);",
+                              "                }",
+                              "                checkPeriods();",
+                              "            });",
+                              "        });",
+                              "    });",
+                              "});"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "PATCH",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/employees/{{aphrEmp}}/job",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "employees",
+                            "{{aphrEmp}}",
+                            "job"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "ATTENDANCE-095 add the attendance records the report sums up",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "// the fixtures serve every row, so they are created in the first iteration only",
+                              "if (pm.info.iteration > 0) {",
+                              "    pm.execution.skipRequest();",
+                              "} else {",
+                              "    const f = fixtures();",
+                              "    if (!f.assigned) {",
+                              "        throw new Error(`Precondition failed: ${FX} (pay policy of the employees) not set by ATTENDANCE-094`);",
+                              "    }",
+                              "    required([\"aphr_records\", \"aphr_timezoneOffset\"]);",
+                              "    // \"A 2026-01-12 09:00 2026-01-12 20:00; ...\" = employee, punch in, punch out",
+                              "    f.seeds = cell(\"aphr_records\").split(\";\").map(s => s.trim().split(/ +/)).map(s => ({",
+                              "        empNumber: f.emps[s[0]],",
+                              "        punchInDate: s[1],",
+                              "        punchInTime: s[2],",
+                              "        punchInTimezoneOffset: cell(\"aphr_timezoneOffset\"),",
+                              "        punchOutDate: s[3],",
+                              "        punchOutTime: s[4],",
+                              "        punchOutTimezoneOffset: cell(\"aphr_timezoneOffset\")",
+                              "    }));",
+                              "    saveFixtures(f);",
+                              "    pm.variables.set(\"requestBody\", JSON.stringify(f.seeds[0]));",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "const f = fixtures();",
+                              "",
+                              "pm.test(\"Attendance record 1 is added\", function () {",
+                              "    pm.response.to.have.status(201);",
+                              "});",
+                              "const remember = body => {",
+                              "    f.recs.push(norm(((body || {}).data || {}).id));",
+                              "    saveFixtures(f);",
+                              "};",
+                              "remember(jsonOf(pm.response));",
+                              "",
+                              "const addNext = index => {",
+                              "    if (index >= f.seeds.length) {",
+                              "        return;",
+                              "    }",
+                              "    api(\"POST\", \"/api/attendanceRecords\", f.seeds[index], function (err, res) {",
+                              "        pm.test(`Attendance record ${index + 1} is added`, function () {",
+                              "            pm.expect(err, \"request error\").to.be.null;",
+                              "            pm.expect(res.code, \"status\").to.eql(201);",
+                              "        });",
+                              "        remember(jsonOf(res));",
+                              "        addNext(index + 1);",
+                              "    });",
+                              "};",
+                              "addNext(1);"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/attendanceRecords",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "attendanceRecords"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "ATTENDANCE-096 get the pay hours report with the filters of the row",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "// fills the placeholders of the row: {A}, {B} = empNumber of the folder's employees, {policy}, {period}... = looked-up ids",
+                              "const fill = (template, f) => norm(template).replace(/\\{([A-Za-z]+)\\}/g, (m, ref) => {",
+                              "    const value = (f.emps || {})[ref] || (f.ids || {})[ref];",
+                              "    if (!value) {",
+                              "        throw new Error(`Test data error: placeholder ${m} has no value`);",
+                              "    }",
+                              "    return value;",
+                              "});",
+                              "// \"key=value&...\" -> query parameters, values encoded (data_format contains % and a space)",
+                              "const addQuery = query => {",
+                              "    pm.request.url.addQueryParams(query === \"\" ? [] : query.split(\"&\").map(pair => {",
+                              "        const at = pair.indexOf(\"=\");",
+                              "        return { key: pair.slice(0, at), value: encodeURIComponent(pair.slice(at + 1)) };",
+                              "    }));",
+                              "};",
+                              "const f = fixtures();",
+                              "if (!f.seeds || f.recs.length !== f.seeds.length || f.recs.some(id => id === \"\")) {",
+                              "    throw new Error(`Precondition failed: ${FX} (attendance records) not set by ATTENDANCE-095`);",
+                              "}",
+                              "required([\"scenario\", \"aphr_query\", \"aphr_expectedTotal\", \"aphr_expectedColumns\"]);",
+                              "addQuery(fill(cell(\"aphr_query\"), f));"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "const f = fixtures();",
+                              "const scenario = cell(\"scenario\");",
+                              "const resBody = jsonOf(pm.response) || {};",
+                              "const rows = Array.isArray(resBody.data) ? resBody.data : [];",
+                              "const meta = resBody.meta || {};",
+                              "const headers = meta.headers || {};",
+                              "const named = cell(\"aphr_columnNames\") === \"true\";",
+                              "// column key -> column name of both header groups",
+                              "const columns = {};",
+                              "[\"Personal\", \"Totals\"].forEach(group => Object.keys(headers[group] || {}).forEach(key => {",
+                              "    if (key !== \"groupHeader\" && key !== \"__fieldCount\") {",
+                              "        columns[key] = headers[group][key];",
+                              "    }",
+                              "}));",
+                              "const refs = cell(\"aphr_expectedRows\").split(/\\s+/).filter(r => r !== \"\");",
+                              "// \"Regular Time=20h 30m|Overtime=07h 00m\" per employee, in aphr_expected<ref>",
+                              "const hoursOf = ref => cell(`aphr_expected${ref}`).split(\"|\").filter(p => p !== \"\").map(p => p.split(\"=\"));",
+                              "",
+                              "pm.test(`Pay hours report is returned (${scenario})`, function () {",
+                              "    pm.response.to.have.status(200);",
+                              "});",
+                              "",
+                              "if (!named) {",
+                              "    pm.test(`Response matches the attendance pay hours report schema (${scenario})`, function () {",
+                              "        const raw = pm.collectionVariables.get(\"attendancePayHoursReportSchema\");",
+                              "        pm.expect(raw, \"attendancePayHoursReportSchema fixture is missing\").to.be.a(\"string\").and.not.empty;",
+                              "        pm.response.to.have.jsonSchema(JSON.parse(raw));",
+                              "    });",
+                              "}",
+                              "",
+                              "pm.test(`Report has the expected employees, in last name order (${scenario})`, function () {",
+                              "    const got = rows.map(r => norm(named ? r[\"Employee Id\"] : r.employeeId));",
+                              "    pm.expect(got, \"employee ids\").to.eql(refs.map(ref => f.empIds[ref]));",
+                              "    pm.expect(norm(meta.total), \"meta.total\").to.eql(cell(\"aphr_expectedTotal\"));",
+                              "});",
+                              "",
+                              "pm.test(`Report has the expected columns (${scenario})`, function () {",
+                              "    const got = Object.keys(columns).map(key => columns[key]);",
+                              "    cell(\"aphr_expectedColumns\").split(\"|\").forEach(name => {",
+                              "        pm.expect(got, `column \"${name}\"`).to.include(name);",
+                              "    });",
+                              "    cell(\"aphr_absentColumns\").split(\"|\").filter(name => name !== \"\").forEach(name => {",
+                              "        pm.expect(got, `column \"${name}\"`).to.not.include(name);",
+                              "    });",
+                              "});",
+                              "",
+                              "pm.test(`Leave type columns are shown only on request (${scenario})`, function () {",
+                              "    const shown = Object.keys(columns).some(key => /^leaveType_[0-9]+$/.test(key));",
+                              "    pm.expect(shown, \"leaveType_<id> columns\").to.eql(cell(\"aphr_leaveTypes\") === \"true\");",
+                              "});",
+                              "",
+                              "if (refs.length > 0) {",
+                              "    pm.test(`Employee details and hours are correct (${scenario})`, function () {",
+                              "        pm.expect(rows.length, \"number of rows\").to.eql(refs.length);",
+                              "        refs.forEach((ref, i) => {",
+                              "            const r = {};",
+                              "            Object.keys(rows[i]).forEach(key => {",
+                              "                r[named ? key : (columns[key] || key)] = rows[i][key];",
+                              "            });",
+                              "            const past = ref === \"B\";",
+                              "            pm.expect(norm(r[\"Employee Name\"]), `${ref} Employee Name`).to.eql(f.names[ref] + (past ? \" (Past Employee)\" : \"\"));",
+                              "            pm.expect(norm(r[\"Supervisor(s)\"]), `${ref} Supervisor(s)`).to.eql(past ? f.names.A : \"\");",
+                              "            if (!named) {",
+                              "                pm.expect(norm(r.empNumber), `${ref} empNumber`).to.eql(f.emps[ref]);",
+                              "                pm.expect(norm(r.Status), `${ref} Status`).to.eql(cell(\"aphr_expectedStatusText\"));",
+                              "            }",
+                              "            hoursOf(ref).forEach(pair => {",
+                              "                pm.expect(norm(r[pair[0]]), `${ref} ${pair[0]}`).to.eql(pair[1]);",
+                              "            });",
+                              "        });",
+                              "    });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/reports/Attendance_Pay_Hours_Report",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "reports",
+                            "Attendance_Pay_Hours_Report"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "ATTENDANCE-097 delete the attendance records and check the report again",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "// the fixtures serve every row, so they are removed in the last iteration only",
+                              "if (pm.info.iteration < pm.info.iterationCount - 1) {",
+                              "    pm.execution.skipRequest();",
+                              "} else {",
+                              "    const f = fixtures();",
+                              "    const ids = (f.recs || []).filter(id => id !== \"\");",
+                              "    if (ids.length === 0) {",
+                              "        throw new Error(`Precondition failed: ${FX} (attendance records) not set by ATTENDANCE-095`);",
+                              "    }",
+                              "    pm.variables.set(\"requestBody\", JSON.stringify({ ids: ids.map(Number) }));",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "const reportOf = f => `${REPORT}?filter[include]=2&filter[pay_policy]=${f.ids.policy}&filter[period]=${f.ids.period}`",
+                              "    + `&filter[employee_name][${f.emps.A}]=x&filter[employee_name][${f.emps.B}]=x`;",
+                              "const f = fixtures();",
+                              "",
+                              "pm.test(\"Attendance records of the folder are deleted\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "});",
+                              "",
+                              "api(\"GET\", reportOf(f), undefined, function (err, res) {",
+                              "    const rows = (jsonOf(res) || {}).data || [];",
+                              "    pm.test(\"Report no longer counts the deleted attendance records\", function () {",
+                              "        pm.expect(err, \"request error\").to.be.null;",
+                              "        pm.expect(rows.map(r => norm(r.empNumber)), \"employees\").to.eql([f.emps.A, f.emps.B]);",
+                              "        rows.forEach(r => pm.expect(norm(r.duration), `Total Time of ${r.employeeId}`).to.eql(cell(\"aphr_zeroHours\")));",
+                              "    });",
+                              "});"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "DELETE",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/attendanceRecords",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "attendanceRecords"
+                          ]
+                        }
+                      },
+                      "response": []
+                    },
+                    {
+                      "name": "ATTENDANCE-098 remove the pay policy and terminate the employees",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "// the fixtures serve every row, so they are removed in the last iteration only",
+                              "if (pm.info.iteration < pm.info.iterationCount - 1) {",
+                              "    pm.execution.skipRequest();",
+                              "} else {",
+                              "    const f = fixtures();",
+                              "    if (!f.emps || !f.emps.A || !f.emps.B) {",
+                              "        throw new Error(`Precondition failed: ${FX} (employees) not set by ATTENDANCE-093`);",
+                              "    }",
+                              "    pm.variables.set(\"aphrEmp\", f.emps.A);",
+                              "    pm.variables.set(\"requestBody\", JSON.stringify({ effective_date: cell(\"joinedDate\"), pay_policy_id: null }));",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphr_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "const reportOf = f => `${REPORT}?filter[include]=2&filter[pay_policy]=${f.ids.policy}&filter[period]=${f.ids.period}`",
+                              "    + `&filter[employee_name][${f.emps.A}]=x&filter[employee_name][${f.emps.B}]=x`;",
+                              "const termination = date => ({",
+                              "    date: date === \"{TODAY}\" ? new Date().toISOString().slice(0, 10) : date,",
+                              "    reason: cell(\"terminationReason\"),",
+                              "    note: cell(\"terminationNote\"),",
+                              "    flaged: cell(\"flagValue\"),",
+                              "    time: cell(\"time\"),",
+                              "    timezone: cell(\"timezone\")",
+                              "});",
+                              "const f = fixtures();",
+                              "",
+                              "pm.test(\"Pay policy of employee A is removed\", function () {",
+                              "    pm.response.to.have.status(200);",
+                              "});",
+                              "",
+                              "api(\"PATCH\", `/api/employees/${f.emps.B}/job`, { effective_date: cell(\"joinedDate\"), pay_policy_id: null }, function (err, res) {",
+                              "    pm.test(\"Pay policy of employee B is removed\", function () {",
+                              "        pm.expect(err, \"request error\").to.be.null;",
+                              "        pm.expect(res.code, \"status\").to.eql(200);",
+                              "    });",
+                              "    api(\"GET\", reportOf(f), undefined, function (err2, res2) {",
+                              "        pm.test(\"Employees without the pay policy are not in the report\", function () {",
+                              "            pm.expect(err2, \"request error\").to.be.null;",
+                              "            pm.expect((jsonOf(res2) || {}).data, \"data\").to.eql([]);",
+                              "        });",
+                              "        // B is already terminated",
+                              "        api(\"POST\", `/api/employees/${f.emps.A}/termination-record`, termination(cell(\"terminationDate\")), function (err3, res3) {",
+                              "            pm.test(\"Employee A is terminated\", function () {",
+                              "                pm.expect(err3, \"request error\").to.be.null;",
+                              "                pm.expect(res3.code, \"status\").to.eql(201);",
+                              "            });",
+                              "            // side effect: the folder is finished",
+                              "            pm.environment.unset(FX);",
+                              "        });",
+                              "    });",
+                              "});"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "PATCH",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{{requestBody}}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseURL}}/api/employees/{{aphrEmp}}/job",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "employees",
+                            "{{aphrEmp}}",
+                            "job"
+                          ]
+                        }
+                      },
+                      "response": []
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -108228,6 +109384,324 @@
                   ]
                 }
               ]
+            },
+            {
+              "name": "Attendance-Pay-Hours-Report",
+              "item": [
+                {
+                  "name": "get-attendance-pay-hours-report-with-invalid-data",
+                  "item": [
+                    {
+                      "name": "ATTENDANCE-099 get the pay hours report with an invalid request",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphri_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "// ids of the report filters, looked up by the names in the CSV: {policy}, {period}, {otherPeriod}, {subUnit}...",
+                              "const LOOKUPS = [[\"policy\", \"pay_policy\"], [\"period\", \"period\"], [\"otherPeriod\", \"period\"], [\"subUnit\", \"sub_unit\"],",
+                              "    [\"jobTitle\", \"job_title\"], [\"employmentStatus\", \"employment_status\"], [\"location\", \"location\"], [\"otherLocation\", \"location\"]]",
+                              "    .filter(l => cell(`aphr_${l[0]}`) !== \"\");",
+                              "const lookup = (reportId, f, done) => {",
+                              "    f.ids = {};",
+                              "    f.missing = [];",
+                              "    const next = index => {",
+                              "        if (index >= LOOKUPS.length) {",
+                              "            done();",
+                              "            return;",
+                              "        }",
+                              "        const [ref, filter] = LOOKUPS[index];",
+                              "        const parent = filter === \"period\" ? `?filter[pay_policy]=${f.ids.policy}` : \"\";",
+                              "        api(\"GET\", `/api/reports/${reportId}/filter/${filter}${parent}`, undefined, function (err, res) {",
+                              "            const list = (jsonOf(res) || {}).data || {};",
+                              "            const choices = list.sortedChoices || (Array.isArray(list.choices) ? list.choices : []); // sub units have no sortedChoices",
+                              "            const found = choices.find(c => norm(c.label).trim() === cell(`aphr_${ref}`));",
+                              "            if (err || !found) {",
+                              "                f.missing.push(`${filter} \"${cell(`aphr_${ref}`)}\"`);",
+                              "            } else {",
+                              "                f.ids[ref] = norm(found.value);",
+                              "            }",
+                              "            next(index + 1);",
+                              "        });",
+                              "    };",
+                              "    next(0);",
+                              "};",
+                              "// fills the placeholders of the row: {A}, {B} = empNumber of the folder's employees, {policy}, {period}... = looked-up ids",
+                              "const fill = (template, f) => norm(template).replace(/\\{([A-Za-z]+)\\}/g, (m, ref) => {",
+                              "    const value = (f.emps || {})[ref] || (f.ids || {})[ref];",
+                              "    if (!value) {",
+                              "        throw new Error(`Test data error: placeholder ${m} has no value`);",
+                              "    }",
+                              "    return value;",
+                              "});",
+                              "// \"key=value&...\" -> query parameters, values encoded (data_format contains % and a space)",
+                              "const addQuery = query => {",
+                              "    pm.request.url.addQueryParams(query === \"\" ? [] : query.split(\"&\").map(pair => {",
+                              "        const at = pair.indexOf(\"=\");",
+                              "        return { key: pair.slice(0, at), value: encodeURIComponent(pair.slice(at + 1)) };",
+                              "    }));",
+                              "};",
+                              "required([\"scenario\", \"aphr_method\", \"aphr_report\", \"aphr_expectedStatus\", \"aphr_expectedText\"]);",
+                              "const send = f => {",
+                              "    addQuery(fill(cell(\"aphr_query\"), f));",
+                              "};",
+                              "pm.request.method = cell(\"aphr_method\");",
+                              "pm.variables.set(\"aphrReport\", cell(\"aphr_report\"));",
+                              "pm.request.headers.remove(\"Accept\");",
+                              "if (cell(\"aphr_accept\") !== \"\") {",
+                              "    pm.request.headers.upsert({ key: \"Accept\", value: cell(\"aphr_accept\") });",
+                              "}",
+                              "if (pm.info.iteration === 0) {",
+                              "    // valid policy and period, so that only the value under test is wrong; read once for every row",
+                              "    pm.environment.unset(FX);",
+                              "    api(\"GET\", REPORT, undefined, function (err, res) {",
+                              "        const f = {};",
+                              "        lookup(norm(((jsonOf(res) || {}).meta || {}).id), f, function () {",
+                              "            saveFixtures(f);",
+                              "            send(f);",
+                              "        });",
+                              "    });",
+                              "} else {",
+                              "    send(fixtures());",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphri_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "const scenario = cell(\"scenario\");",
+                              "const tag = cell(\"aphr_knownDefect\") === \"\" ? \"\" : ` [known defect ${cell(\"aphr_knownDefect\")}]`;",
+                              "const resBody = jsonOf(pm.response);",
+                              "",
+                              "pm.test(\"Pay policy and pay period of the test data exist on this environment\", function () {",
+                              "    pm.expect(fixtures().missing, \"filter values not found\").to.eql([]);",
+                              "});",
+                              "",
+                              "pm.test(`Request is rejected with status ${cell(\"aphr_expectedStatus\")} (${scenario})${tag}`, function () {",
+                              "    pm.response.to.have.status(Number(cell(\"aphr_expectedStatus\")));",
+                              "});",
+                              "",
+                              "pm.test(`Error body explains the problem (${scenario})${tag}`, function () {",
+                              "    pm.expect(pm.response.text(), \"response body\").to.include(cell(\"aphr_expectedText\"));",
+                              "});",
+                              "",
+                              "pm.test(`No report data is returned (${scenario})`, function () {",
+                              "    pm.expect((resBody || {}).data, \"data\").to.be.undefined;",
+                              "});",
+                              "",
+                              "if (pm.info.iteration === pm.info.iterationCount - 1) {",
+                              "    // side effect: the folder is finished",
+                              "    pm.environment.unset(FX);",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/reports/{{aphrReport}}",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "reports",
+                            "{{aphrReport}}"
+                          ]
+                        }
+                      },
+                      "response": []
+                    }
+                  ]
+                },
+                {
+                  "name": "get-attendance-pay-hours-report-without-valid-token",
+                  "item": [
+                    {
+                      "name": "ATTENDANCE-100 get the pay hours report without a valid token",
+                      "event": [
+                        {
+                          "listen": "prerequest",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphrt_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "required([\"scenario\", \"aphr_expectedStatus\", \"aphr_expectedText\"]);",
+                              "// this request has no auth of its own: the Authorization header (or none) comes from the row",
+                              "pm.request.headers.remove(\"Authorization\");",
+                              "if (cell(\"aphr_authorization\") !== \"\") {",
+                              "    pm.request.headers.upsert({ key: \"Authorization\", value: cell(\"aphr_authorization\") });",
+                              "}"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        },
+                        {
+                          "listen": "test",
+                          "script": {
+                            "exec": [
+                              "const norm = v => (v === null || v === undefined) ? \"\" : String(v);",
+                              "const cell = key => norm(pm.iterationData.get(key));",
+                              "const api = (method, path, body, callback) => pm.sendRequest({",
+                              "    url: `${pm.environment.get(\"baseURL\")}${path}`,",
+                              "    method: method,",
+                              "    header: [{ key: \"Authorization\", value: `Bearer ${pm.environment.get(\"accessToken\")}` }]",
+                              "        .concat(body === undefined ? [] : [{ key: \"Content-Type\", value: \"application/json\" }]),",
+                              "    body: body === undefined ? undefined : { mode: \"raw\", raw: JSON.stringify(body) }",
+                              "}, callback);",
+                              "const jsonOf = res => {",
+                              "    try {",
+                              "        return res.json();",
+                              "    } catch (e) {",
+                              "        return undefined;",
+                              "    }",
+                              "};",
+                              "const REPORT = \"/api/reports/Attendance_Pay_Hours_Report\";",
+                              "const FX = \"aphrt_fixtures\";",
+                              "const fixtures = () => JSON.parse(pm.environment.get(FX) || \"{}\");",
+                              "const saveFixtures = f => {",
+                              "    // side effect: consumed by the later requests of this folder",
+                              "    pm.environment.set(FX, JSON.stringify(f));",
+                              "};",
+                              "const required = keys => keys.forEach(key => {",
+                              "    if (cell(key).trim() === \"\") {",
+                              "        throw new Error(`Test data error: ${key} is blank in the CSV row`);",
+                              "    }",
+                              "});",
+                              "const scenario = cell(\"scenario\");",
+                              "const resBody = jsonOf(pm.response);",
+                              "",
+                              "pm.test(`Request is rejected with status ${cell(\"aphr_expectedStatus\")} (${scenario})`, function () {",
+                              "    pm.response.to.have.status(Number(cell(\"aphr_expectedStatus\")));",
+                              "});",
+                              "",
+                              "pm.test(`Authentication error body is returned (${scenario})`, function () {",
+                              "    pm.expect(pm.response.text(), \"response body\").to.include(cell(\"aphr_expectedText\"));",
+                              "});",
+                              "",
+                              "pm.test(`No report data is returned (${scenario})`, function () {",
+                              "    pm.expect((resBody || {}).data, \"data\").to.be.undefined;",
+                              "    pm.expect((resBody || {}).meta, \"meta\").to.be.undefined;",
+                              "});"
+                            ],
+                            "type": "text/javascript"
+                          }
+                        }
+                      ],
+                      "request": {
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                          "raw": "{{baseURL}}/api/reports/Attendance_Pay_Hours_Report",
+                          "host": [
+                            "{{baseURL}}"
+                          ],
+                          "path": [
+                            "api",
+                            "reports",
+                            "Attendance_Pay_Hours_Report"
+                          ]
+                        }
+                      },
+                      "response": [],
+                      "protocolProfileBehavior": {
+                        "disableCookies": true
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -108843,6 +110317,11 @@
     {
       "key": "employeeSalaryPatchSchema",
       "value": "{\"type\":\"object\",\"required\":[\"success\",\"messages\"],\"properties\":{\"success\":{\"type\":\"boolean\"},\"messages\":{\"type\":\"object\",\"minProperties\":1,\"properties\":{\"success\":{\"type\":\"string\"},\"error\":{\"type\":\"string\"}}}}}"
+    },
+    {
+      "key": "attendancePayHoursReportSchema",
+      "value": "{\"type\":\"object\",\"required\":[\"data\",\"meta\"],\"properties\":{\"data\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"empNumber\",\"sheetId\",\"employeeId\",\"employeeFullName\",\"supervisors\",\"leaveDuration\",\"duration\",\"status\"],\"properties\":{\"empNumber\":{\"type\":\"string\",\"pattern\":\"^[0-9]+$\"},\"sheetId\":{\"type\":\"string\",\"pattern\":\"^[0-9]+$\"},\"employeeId\":{\"type\":[\"string\",\"null\"]},\"employeeFullName\":{\"type\":\"string\"},\"supervisors\":{\"type\":[\"string\",\"null\"]},\"leaveDuration\":{\"type\":\"string\",\"pattern\":\"^([0-9]+h [0-9]{2}m|[0-9]+ [0-9]{2}|[0-9]+\\\\.[0-9]{2}h?|Pending Recalculation)$\"},\"duration\":{\"type\":\"string\",\"pattern\":\"^([0-9]+h [0-9]{2}m|[0-9]+ [0-9]{2}|[0-9]+\\\\.[0-9]{2}h?|Pending Recalculation)$\"},\"totalBreakTime\":{\"type\":\"string\",\"pattern\":\"^([0-9]+h [0-9]{2}m|[0-9]+ [0-9]{2}|[0-9]+\\\\.[0-9]{2}h?|Pending Recalculation)$\"},\"status\":{\"type\":\"string\"}},\"patternProperties\":{\"^(payCode|leaveType)_[0-9]+$\":{\"type\":\"string\",\"pattern\":\"^([0-9]+h [0-9]{2}m|[0-9]+ [0-9]{2}|[0-9]+\\\\.[0-9]{2}h?|Pending Recalculation)$\"}}}},\"meta\":{\"type\":\"object\",\"required\":[\"id\",\"name\",\"uniqueName\",\"editable\",\"total\",\"headers\",\"headerInfo\",\"tableWidthInfo\",\"filterValues\",\"pageLimit\",\"links\"],\"properties\":{\"id\":{\"type\":\"string\",\"pattern\":\"^[0-9]+$\"},\"name\":{\"type\":\"string\"},\"uniqueName\":{\"type\":\"string\"},\"editable\":{\"type\":\"boolean\"},\"total\":{\"type\":\"integer\",\"minimum\":0},\"headers\":{\"type\":\"object\",\"required\":[\"Personal\",\"Totals\"],\"properties\":{\"Personal\":{\"type\":\"object\",\"required\":[\"groupHeader\",\"__fieldCount\"],\"properties\":{\"groupHeader\":{\"type\":\"string\"},\"__fieldCount\":{\"type\":\"integer\"}}},\"Totals\":{\"type\":\"object\",\"required\":[\"groupHeader\",\"__fieldCount\"],\"properties\":{\"groupHeader\":{\"type\":\"string\"},\"__fieldCount\":{\"type\":\"integer\"}}}}},\"headerInfo\":{\"type\":\"object\"},\"tableWidthInfo\":{\"type\":\"object\"},\"filterValues\":{\"type\":\"object\",\"required\":[\"pay_policy\",\"period\",\"employee_name\",\"include\",\"data_format\",\"show_leave_type_breakdown\",\"show_employee_break_time\",\"sub_unit\",\"location\",\"job_title\",\"employment_status\",\"supervisors\"]},\"pageLimit\":{\"type\":\"string\"},\"links\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}}}",
+      "type": "string"
     }
   ]
 }
