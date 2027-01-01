@@ -1,0 +1,3 @@
+"scenario","aphr_authorization","aphr_expectedStatus","aphr_expectedText"
+"no Authorization header (S38, body observed only)","",401,"[]"
+"invalid bearer token (S39)","Bearer aphr-invalid-token-000",401,"""error"":""invalid_token"""
